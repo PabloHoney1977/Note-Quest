@@ -153,5 +153,14 @@ the EIN look like an open blocker — it isn't.
     device-type slots (now 1206×2622 / 2007×2853 / 2064×2752).
   - Archtone's Codemagic signing key was **unrecoverable** (Secure vars can't be read back, and it was
     never saved elsewhere), so Note Quest has its own — store it in a password manager, not on disk.
-  - **Waiting on Apple.** ⛔ Never "Remove from Review". Watch Resolution Center *and* Gmail spam.
-    After approval: Release → **buy once with a real card** (sandbox ≠ production) → teacher outreach kit.
+  - ✅ **APPROVED 2026-11-26** ("eligible for distribution"). Review history, for next time:
+    - 11-02: App Review sent an **information request** (Kids Category: third-party analytics / ads /
+      data shared). The email was a contentless "There's an issue…" that landed in Gmail's **Updates**
+      tab — the actual question is only on the App Review page in App Store Connect.
+    - Answered 11-02 and 11-05 (no analytics/ads; RevenueCat gets an anonymous ID + purchase + basic
+      device/country info; purchases and links behind the parental gate). Resubmitted 11-12.
+    - Then **two weeks of silence**. An **expedite request** (developer.apple.com/contact/app-store/?topic=expedite)
+      sent 11-26 got it approved **the same day**. Use that after ~1 week of no movement.
+    - RevenueCat's data sharing was disclosed and accepted — the StoreKit-2 fallback wasn't needed.
+  - **Next:** Release in App Store Connect → **buy once with a real card** (sandbox ≠ production) →
+    teacher outreach kit. ⛔ Never "Remove from Review" on future submissions.
