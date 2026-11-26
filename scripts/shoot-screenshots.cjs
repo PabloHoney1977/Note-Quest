@@ -1,16 +1,16 @@
-/* Render Note Quest's App Store screenshots at Apple's exact pixel sizes — no device or simulator.
+/* Render Note Garden's App Store screenshots at Apple's exact pixel sizes — no device or simulator.
  *
  *   npm i -D playwright-core      (deliberately NOT a package.json dep: it would slow every CI
  *                                  install, and this only ever runs by hand before a submission)
  *   node scripts/shoot-screenshots.cjs
  *
- * Output: C:/Users/<you>/Downloads/NoteQuest-AppStore-Screenshots/{iPhone-6.9,iPad-13}/
+ * Output: C:/Users/<you>/Downloads/NoteGarden-AppStore-Screenshots/{iPhone-6.9,iPad-13}/
  *
  * How it works: serve the repo over a real origin (so localStorage behaves), drive the installed
  * Edge via playwright-core, and clip to the exact CSS canvas — deviceScaleFactor multiplies that up
  * to the pixel size Apple requires. Ported from Jazz Guitar Lab's recipe.
  *
- * Note Quest specifics worth knowing before editing:
+ * Note Garden specifics worth knowing before editing:
  *  - `nq-pro:'1'` is what actually unlocks Pro. `?dev=1` / `nq-dev` only ARM the dev-unlock path; on
  *    their own they leave the 🔒 badges in place.
  *  - Every gameplay shot presets `nq-build` to a COMPLETED build ({step:6}) so advanceWorkshop()
@@ -26,7 +26,7 @@ const path = require('node:path');
 const os = require('node:os');
 
 const ROOT = path.resolve(__dirname, '..');
-const OUT = path.join(os.homedir(), 'Downloads', 'NoteQuest-AppStore-Screenshots');
+const OUT = path.join(os.homedir(), 'Downloads', 'NoteGarden-AppStore-Screenshots');
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 
 // App Store Connect's upload page is organised by DEVICE TYPE, not inch size. These three names

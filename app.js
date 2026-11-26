@@ -1,4 +1,4 @@
-/* Note Quest — single-file React PWA (no build step).
+/* Note Garden — single-file React PWA (no build step).
  * Kids' music note-reading game. Same architecture as Jazz Guitar Lab / Piano Chords Lab:
  * e() = React.createElement, everything inline, freemium gate via localStorage.
  * Treble + bass clef note-reading loop. See CLAUDE.md for roadmap. */
@@ -127,11 +127,11 @@ function playInstrument(cfg){
   });
 }
 // Analytics are web-only: the iOS app ships in the Kids category, which bars third-party analytics.
-/* track() is a PERMANENT no-op. Note Quest ships in the Kids Category, where guideline 1.3 forbids
+/* track() is a PERMANENT no-op. Note Garden ships in the Kids Category, where guideline 1.3 forbids
  * third-party analytics and sending any device information to third parties. The call sites are kept
  * so the interesting moments stay marked in the code, but nothing is ever collected or transmitted.
  * ⛔ Do not wire an analytics SDK in here — it would breach 1.3 and contradict the published privacy
- * policy (highlandmusicapps.com/privacy.html states Note Quest contains no analytics at all). */
+ * policy (highlandmusicapps.com/privacy.html states Note Garden contains no analytics at all). */
 const track = (_ev, _props) => {};
 
 /* ── In-app purchase (RevenueCat) ──
@@ -305,7 +305,7 @@ function UpgradeSheet({ onClose }){
       msg ? e('div',{style:{fontSize:'.85rem',color:'var(--bad)',marginBottom:12,fontWeight:600}}, msg) : null,
       !canBuy ? e('div',{style:{padding:'14px 16px',borderRadius:14,background:'var(--bg)',border:'1px solid var(--border)',fontSize:'.9rem',lineHeight:1.5,color:'var(--hint)'}},
         e('b',{style:{color:'var(--txt)'}},'Coming to the App Store.'),
-        ' Note Quest Pro is a one-time purchase in the iOS app — it can’t be bought from the web version.') : null,
+        ' Note Garden Pro is a one-time purchase in the iOS app — it can’t be bought from the web version.') : null,
       canBuy ? e('button',{ onClick:()=>setGate(()=>()=>run('buy', ()=>IAP.purchase(), 'Purchase didn’t complete. Please try again.')), disabled:!!busy,
         style:{ width:'100%', padding:16, borderRadius:14, cursor:busy?'default':'pointer', opacity:busy&&busy!=='buy'?.6:1, fontWeight:800, fontSize:'1.05rem', background:'var(--accent)', border:'none', color:'#fff' } },
         busy==='buy' ? 'Unlocking…' : 'Unlock Pro' + (price ? ' — ' + price : '')) : null,
@@ -678,7 +678,7 @@ function App(){
 
   return e(React.Fragment, null,
     e('header',{style:{display:'flex',alignItems:'center',gap:10,padding:'16px 0 10px'}},
-      e('div',{style:{fontSize:'1.25rem',fontWeight:900,letterSpacing:'-.01em'}},'Note Quest'),
+      e('div',{style:{fontSize:'1.25rem',fontWeight:900,letterSpacing:'-.01em'}},'Note Garden'),
       e('div',{style:{flex:1}}),
       isPro
         ? e('div',{ style:{ padding:'5px 10px', borderRadius:20, fontSize:'.72rem', fontWeight:800,

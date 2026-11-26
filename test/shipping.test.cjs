@@ -236,3 +236,30 @@ test('CI runs the tests before building', () => {
   assert.ok(build !== -1, 'codemagic.yaml must run the web build');
   assert.ok(test_ < build, 'tests should run before the build');
 });
+
+/* ── App name (renamed Note Quest → Note Garden for v1.0.1) ── */
+test('the user-facing app name is the same everywhere', () => {
+  const name = JSON.parse(read('capacitor.config.json')).appName;
+  assert.strictEqual(name, 'Note Garden');
+  assert.ok(read('codemagic.yaml').includes(`Set :CFBundleDisplayName ${name}`),
+    'codemagic.yaml must set the home-screen name to the same appName');
+  const m = JSON.parse(read('manifest.json'));
+  assert.strictEqual(m.name, name); assert.strictEqual(m.short_name, name);
+  assert.match(read('index.html'), new RegExp(`<title>${name}</title>`));
+  assert.ok(read('app.js').includes(`'${name}'`), 'app.js header must show the app name');
+  for (const f of ['app.js', 'index.html', 'manifest.json', 'capacitor.config.json']) {
+    assert.doesNotMatch(read(f), /Note Quest/, `${f} still shows the old name "Note Quest"`);
+  }
+});
+
+test('the ids that must never change after first submission are unchanged', () => {
+  assert.strictEqual(JSON.parse(read('capacitor.config.json')).appId, 'com.pablohoney.notequest');
+  assert.ok(read('app.js').includes("PRODUCT: 'note_quest_pro_unlock'"));
+});
+
+test('CI stamps the App Store version from package.json', () => {
+  const ver = JSON.parse(read('package.json')).version;
+  assert.match(ver, /^\d+\.\d+\.\d+$/);
+  assert.match(read('codemagic.yaml'), /agvtool new-marketing-version "\$VER"/,
+    'without this, every update is uploaded as 1.0 and refused (closed version train)');
+});

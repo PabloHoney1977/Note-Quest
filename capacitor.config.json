@@ -1,6 +1,6 @@
 {
   "appId": "com.pablohoney.notequest",
-  "appName": "Note Quest",
+  "appName": "Note Garden",
   "webDir": "www",
   "ios": {
     "contentInset": "always",

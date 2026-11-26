@@ -1,4 +1,4 @@
-# Codemagic CI/CD — Note Quest iOS (Capacitor).
+# Codemagic CI/CD — Note Garden iOS (Capacitor).
 #
 # This config is ported from Archtone / Jazz Guitar Lab's WORKING pipeline rather than written from
 # scratch — every oddity below is a failure that app already paid for. Do not "simplify" it:
@@ -20,9 +20,9 @@
 #   • Variable group "appstore_credentials" — the SAME five values Archtone uses, all marked Secure:
 #       APP_STORE_APPLE_ID, APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER,
 #       APP_STORE_CONNECT_PRIVATE_KEY, CERTIFICATE_PRIVATE_KEY
-#     ⚠️ APP_STORE_APPLE_ID is PER-APP — use Note Quest's numeric Apple ID from App Store Connect,
+#     ⚠️ APP_STORE_APPLE_ID is PER-APP — use Note Garden's numeric Apple ID from App Store Connect,
 #     not Archtone's. The other four are account-wide and copy across unchanged.
-#   • Variable group "revenuecat" — RC_IOS_KEY = Note Quest's *public* iOS SDK key (`appl_…`).
+#   • Variable group "revenuecat" — RC_IOS_KEY = Note Garden's *public* iOS SDK key (`appl_…`).
 #     This is a different key from Archtone's: RevenueCat keys are per-app.
 #   • Register the bundle id com.pablohoney.notequest and create the non-consumable IAP "note_quest_pro_unlock"
 #     in App Store Connect, then attach it in RevenueCat (entitlement "pro", current offering).
@@ -35,7 +35,7 @@
 
 workflows:
   ios-release:
-    name: Note Quest iOS
+    name: Note Garden iOS
     instance_type: mac_mini_m2
     max_build_duration: 60
     integrations:
@@ -86,7 +86,7 @@ workflows:
           pb() { /usr/libexec/PlistBuddy -c "$1" "$PLIST" 2>/dev/null || true; }
           # No custom encryption (HTTPS only) — skips the export-compliance prompt on every upload
           pb "Delete :ITSAppUsesNonExemptEncryption"; pb "Add :ITSAppUsesNonExemptEncryption bool false"
-          pb "Set :CFBundleDisplayName Note Quest"
+          pb "Set :CFBundleDisplayName Note Garden"
           # iPhone: portrait only. iPad keeps all orientations (required for multitasking).
           pb "Delete :UISupportedInterfaceOrientations"
           pb "Add :UISupportedInterfaceOrientations array"
@@ -120,6 +120,11 @@ workflows:
           if [ "${BUILD_NUMBER:-0}" -gt "$NEXT" ]; then NEXT=$BUILD_NUMBER; fi
           echo "Setting build number to $NEXT (ASC latest=$LATEST, Codemagic BUILD_NUMBER=${BUILD_NUMBER:-unset})"
           agvtool new-version -all "$NEXT"
+          # Marketing version ("1.0.1" on the App Store) comes from package.json — bump it there for
+          # every App Store update, or the upload is refused as a closed version train.
+          VER=$(node -p "require('../../package.json').version")
+          echo "Setting marketing version to $VER"
+          agvtool new-marketing-version "$VER"
 
       # Resolve the local Swift package (CapApp-SPM) explicitly — build-ipa's hidden
       # -showBuildSettings call fails with "status 74" if packages aren't resolved first, and running

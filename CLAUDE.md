@@ -1,4 +1,14 @@
-# Note Quest — Project Context
+# Note Garden (formerly Note Quest) — Project Context
+
+## Name — renamed 2026-11-26 (Paul's choice)
+User-facing name is **Note Garden** (App Store: "Note Garden: Read Music Notes", IAP display "Note
+Garden Pro"). v1.0 was approved as "Note Quest"; the rename ships in **v1.0.1**. Reason: an older,
+established App Store app called **"Note Quest"** (Glee Music, id1176943393, ~2016) does the same job,
+so a teacher saying "get Note Quest" sent parents to *their* app, plus a common-law trademark risk.
+**Deliberately NOT renamed** (invisible to users, and changing them breaks things): bundle id
+`com.pablohoney.notequest`, product id `note_quest_pro_unlock`, SKU, the `nq-` localStorage keys (renaming
+wipes kids' progress), the GitHub repo/Pages URL, and the npm package name. A test keeps the display
+name in sync across `capacitor.config.json`, `codemagic.yaml`, `manifest.json`, `index.html`, `app.js`.
 
 ## What this is
 A **kids' music note-reading game** — read the note on the staff, tap its letter, build a streak.

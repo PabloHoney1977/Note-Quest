@@ -1,6 +1,6 @@
 {
-  "name": "Note Quest",
-  "short_name": "Note Quest",
+  "name": "Note Garden",
+  "short_name": "Note Garden",
   "description": "Learn to read music notes on the staff — a fun game for kids and beginners.",
   "start_url": "./",
   "display": "standalone",

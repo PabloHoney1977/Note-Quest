@@ -1,10 +1,10 @@
-# Note Quest — App Store submission kit
+# Note Garden — App Store submission kit
 
 Everything to paste into App Store Connect, plus the remaining manual steps.
 
 ## Listing copy
 
-**Name:** Note Quest: Read Music Notes
+**Name:** Note Garden: Read Music Notes  _(29/30 chars; was "Note Quest: Read Music Notes" for v1.0)_
 **Subtitle (30):** Note-reading game for kids
 **Category:** Education (primary), Music (secondary) — **Kids category, Ages 6–8** (or 9–11; pick one band)
 **Age rating:** 4+
@@ -15,7 +15,7 @@ the app shows the store's localized price automatically.
 Learn to read music one note at a time! Build streaks, earn stickers, and craft your own instruments as you play.
 
 **Description:**
-Note Quest turns reading music into a game kids actually want to play.
+Note Garden turns reading music into a game kids actually want to play.
 
 A note appears on the staff — tap its letter name. Get it right to build your streak, fill the
 confetti meter, and collect stickers. Every correct answer also helps you build your very own
@@ -27,7 +27,7 @@ FREE
 • Endless mode with score, streak and best score
 • Sticker rewards and the Instrument Workshop
 
-NOTE QUEST PRO (one-time purchase — no subscription)
+NOTE GARDEN PRO (one-time purchase — no subscription)
 • Bass clef, and treble + bass mixed
 • Ledger-line notes, including middle C
 • Sharps & flats
@@ -144,6 +144,25 @@ not structural. Still worth doing if not already: enroll in the **Apple Small Bu
    two stay in sync. **Register it in the Apple Developer portal, then in App Store Connect** create
    the app and the non-consumable IAP `note_quest_pro_unlock` — and submit the IAP *with* the first app version,
    not separately (Archtone's lesson: otherwise the app can be approved with a dead paywall).
+## v1.0.1 — the rename update (Note Quest → Note Garden), manual steps
+v1.0 was approved 2026-11-26 as "Note Quest". The code side of the rename is done (the name inside
+the app, the home-screen label, the web page title, CI). `package.json` is at **1.0.1**, and CI now
+stamps that as the App Store version. Steps only Paul can do, in order:
+1. **Release 1.0** if it isn't out yet (App Store Connect → Note Quest → "Release This Version").
+2. **Codemagic** → the Note-Quest app → **Start new build** (workflow "Note Garden iOS"). Wait for the
+   email saying build 1.0.1 has finished processing.
+3. **App Store Connect** → the app → **+** next to "iOS App" → version **1.0.1**.
+4. **App Information** (left sidebar) → **Name** → `Note Garden: Read Music Notes` → Save.
+5. On the 1.0.1 page, paste the new **Description** from the listing copy above. For **What's New**:
+   > Note Quest is now Note Garden! Same game, same progress, brand-new name.
+6. **Screenshots**: delete the old ones and drag in the new set from
+   `C:\Users\pehre\Downloads\NoteGarden-AppStore-Screenshots\` (the same three device folders as before).
+7. **In-App Purchases** → Note Quest Pro → English (U.S.) localization → Display Name `Note Garden Pro`.
+8. Back on 1.0.1: **Build** → pick the new build → **Add for Review** → **Submit for Review**.
+   If it stalls for about a week, use the expedite form (that's what got 1.0 through).
+Kids keep all their progress and Pro, because the bundle id, product id and on-device storage keys
+are unchanged.
+
 ## Walkthrough — what's reusable from Archtone vs. new for Note Quest
 
 Archtone (Jazz Guitar Lab) is already live, so most of the plumbing exists. **Reuse, don't recreate:**
@@ -212,7 +231,7 @@ Reference name "Note Quest Pro" · Product ID **`note_quest_pro_unlock`** · pri
 
 | Field | Value | Limit |
 |---|---|---|
-| Display Name | `Note Quest Pro` | 30 chars (uses 14) |
+| Display Name | `Note Garden Pro` | 30 chars (uses 15) |
 | Description | `Bass clef, middle C, sharps and game modes` | 45 chars (uses 42) |
 
 "Middle C" is deliberate — it's the phrase that reads to parents and piano teachers, and it signals
@@ -223,7 +242,7 @@ covering the same four things the in-app paywall promises — App Review compare
 
 **Required review screenshot of the paywall:**
 
-> `C:\Users\pehre\Downloads\NoteQuest-AppStore-Screenshots\iPhone-6.3-medium\6-paywall.png`
+> `C:\Users\pehre\Downloads\NoteGarden-AppStore-Screenshots\iPhone-6.3-medium\6-paywall.png`
 
 ⚠️ Until the localization, price **and** screenshot are all in, the IAP sits at **"Missing Metadata"**
 and RevenueCat shows that same status — which also means **sandbox purchases will fail**. It needs to
@@ -369,7 +388,7 @@ links, and the staff renders correctly on **iPad** as well as iPhone.
 
 ### Step 8 — Screenshots ✅ DONE (re-rendered 2026-11-01 for Apple's device-type slots)
 **18 PNGs, all at Apple's exact required sizes**, under
-`C:\Users\pehre\Downloads\NoteQuest-AppStore-Screenshots\`:
+`C:\Users\pehre\Downloads\NoteGarden-AppStore-Screenshots\`:
 
 | Upload slot in App Store Connect | Folder | Size |
 |---|---|---|

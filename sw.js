@@ -1,5 +1,5 @@
-/* Note Quest service worker — cache-first offline shell. Bump CACHE on asset changes. */
-const CACHE = 'nq-v7';
+/* Note Garden service worker — cache-first offline shell. Bump CACHE on asset changes. */
+const CACHE = 'nq-v8';
 const ASSETS = ['./', './index.html', './app.js', './manifest.json',
   './vendor/react.production.min.js', './vendor/react-dom.production.min.js'];
 
