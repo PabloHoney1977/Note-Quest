@@ -278,6 +278,12 @@ test('people who paid for the v1.0 download get Pro without buying it again', ()
   // Buying Pro still works as before, whatever the download date.
   assert.strictEqual(IAP._entitled({ entitlements: { active: { pro: {} } },
     originalPurchaseDate: '2027-01-10T12:00:00Z' }), true);
+  // App Review and TestFlight installs (Apple reports version "1.0" there) must still see the paywall.
+  assert.strictEqual(IAP._entitled({ ...none, originalPurchaseDate: '2026-12-06T10:00:00Z',
+    originalApplicationVersion: '1.0' }), false);
+  // A real v1.0 buyer reports the build number instead, and keeps their free Pro.
+  assert.strictEqual(IAP._entitled({ ...none, originalPurchaseDate: '2026-11-28T15:04:00Z',
+    originalApplicationVersion: '7' }), true);
   // The cutoff must be on/after launch day, or the early buyers would be locked out.
   assert.ok(Date.parse(IAP.PAID_UNTIL) > Date.parse('2026-11-26T16:20:59Z'));
 });

@@ -162,8 +162,13 @@ const IAP = {
    * to Free in App Store Connect: a few free downloaders in that gap getting Pro is harmless; a paid
    * buyer missing out is not. If the date is missing, "Restore Purchases" refreshes the receipt. */
   PAID_UNTIL: '2026-12-08T08:00:00Z',
+  /* Test installs (TestFlight, and App Review's own) are NOT early buyers, or the reviewer would find
+   * Pro already unlocked and be unable to test the purchase. Apple always reports the original app
+   * version as "1.0" in its test (sandbox) environment; real installs report the build number, which
+   * CI sets to a plain integer, so "1.0" can only mean a test install. */
   _paidDownload(ci){
     try {
+      if (ci && String(ci.originalApplicationVersion || '') === '1.0') return false;
       const d = ci && ci.originalPurchaseDate ? Date.parse(ci.originalPurchaseDate) : NaN;
       return Number.isFinite(d) && d < Date.parse(this.PAID_UNTIL);
     } catch(_){ return false; }

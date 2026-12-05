@@ -175,6 +175,8 @@ Steps only Paul can do, in order:
    > v1.0 was accidentally released as a paid app. It is now free with an optional Pro unlock. Users
    > whose original download predates 2026-12-08 (per the App Store receipt's original purchase date)
    > receive Pro at no charge, so nobody pays twice.
+   > Sandbox and TestFlight installs are not treated as earlier buyers, so the Pro purchase can be
+   > tested normally.
 10. Back on 1.0.1: **Build** → pick the new build → **Add for Review** → **Submit for Review**.
     If it stalls for about a week, use the expedite form (that's what got 1.0 through).
 11. **After release**, check on a phone that downloaded the paid v1.0: Pro should be unlocked with no
