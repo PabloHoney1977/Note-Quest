@@ -281,3 +281,13 @@ test('people who paid for the v1.0 download get Pro without buying it again', ()
   // The cutoff must be on/after launch day, or the early buyers would be locked out.
   assert.ok(Date.parse(IAP.PAID_UNTIL) > Date.parse('2026-11-26T16:20:59Z'));
 });
+
+/* ── App icon: Apple rejects icons with transparency, and v1.0's had a see-through strip at the bottom ── */
+test('the 1024px App Store icon is exactly 1024x1024 with no transparency', () => {
+  const png = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'assets', 'icon.png'));
+  assert.strictEqual(png.toString('ascii', 12, 16), 'IHDR');
+  assert.strictEqual(png.readUInt32BE(16), 1024, 'width');
+  assert.strictEqual(png.readUInt32BE(20), 1024, 'height');
+  // Colour type 2 = plain RGB. 6 (RGBA) or 4 (grey+alpha) means the file can hold see-through pixels.
+  assert.strictEqual(png[25], 2, 'assets/icon.png must be RGB with no alpha channel');
+});
