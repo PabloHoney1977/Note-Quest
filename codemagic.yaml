@@ -97,8 +97,13 @@ workflows:
 
       # Creates the distribution certificate + provisioning profile on first run, reuses them after.
       # See the header for why this is manual and why --certificate-key is required.
+      # set -e: if Apple refuses the request (e.g. 403 "A required agreement is missing or has expired"
+      # because a new developer agreement is waiting to be accepted), stop HERE with that message.
+      # Without it the step carried on with no profile and the build died later at build-ipa with a
+      # misleading "App requires a provisioning profile" (happened 2026-12-05).
       - name: Set up code signing
         script: |
+          set -e
           keychain initialize
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --type IOS_APP_STORE \
