@@ -159,7 +159,9 @@ Steps only Paul can do, in order:
    move `PAID_UNTIL` in `app.js` **before** step 3, or late buyers miss their free Pro.
 2. ✅ *(done 2026-12-05: option E, smiling note in a flowerpot, now in `assets/icon.png`)* **Pick the new icon** (options in `C:\Users\pehre\Downloads\NoteGarden-Icon-Options\`). Claude
    swaps it into `assets/icon.png` and pushes. The icon is baked into the build, so do this before step 3.
-3. **Codemagic** → the Note-Quest app → **Start new build** (workflow "Note Garden iOS"). Wait for the
+3. **Codemagic** → the Note-Quest app card (it says **Finish build setup**, which is normal for a
+   codemagic.yaml app; if asked, choose **codemagic.yaml**, never Workflow Editor) → **Start new build** →
+   branch `main`, workflow "Note Garden iOS". Wait for the
    email saying build 1.0.1 has finished processing.
 4. **App Store Connect** → the app → **+** next to "iOS App" → version **1.0.1**.
 5. **App Information** (left sidebar) → **Name** → `Note Garden: Read Music Notes` → Save.
