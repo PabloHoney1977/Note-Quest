@@ -153,7 +153,8 @@ gets Pro free**. It uses Apple's original-download date, which survives reinstal
 
 Steps only Paul can do, in order:
 1. **Make the app free by the end of Dec 7.** App Store Connect → Apps → Note Quest → **Pricing and
-   Availability** (left sidebar) → Price Schedule → edit → **USD 0.00 (Free)** → Next → Confirm.
+   Availability** (left sidebar, under Monetization) → the small **+** next to "Price Schedule" →
+   **Global Price Change** → **USD 0.00 (Free)** → Next → Confirm. (Not on the version page; no new version needed.)
    It takes effect within hours and needs no review. ⚠️ If this slips past Dec 7, tell Claude to
    move `PAID_UNTIL` in `app.js` **before** step 3, or late buyers miss their free Pro.
 2. **Pick the new icon** (options in `C:\Users\pehre\Downloads\NoteGarden-Icon-Options\`). Claude
