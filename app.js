@@ -155,8 +155,22 @@ const IAP = {
   subscribe(cb){ this._cbs.add(cb); return () => this._cbs.delete(cb); },
   _emit(){ this._cbs.forEach(cb => { try { cb(this._pro); } catch(_){} }); },
   _set(v){ this._pro = !!v; localStorage.setItem('nq-pro', this._pro ? '1' : '0'); this._emit(); },
+  /* v1.0 went live 2026-11-26 as a PAID download ($4.99) by mistake, on top of this unlock. From
+   * v1.0.1 the app is free, and everyone who paid for the download gets Pro for free, forever.
+   * RevenueCat's `originalPurchaseDate` is when this Apple ID first got the app (Apple's receipt),
+   * so it survives reinstalls and new phones. The cutoff sits a little AFTER the price was switched
+   * to Free in App Store Connect: a few free downloaders in that gap getting Pro is harmless; a paid
+   * buyer missing out is not. If the date is missing, "Restore Purchases" refreshes the receipt. */
+  PAID_UNTIL: '2026-12-08T08:00:00Z',
+  _paidDownload(ci){
+    try {
+      const d = ci && ci.originalPurchaseDate ? Date.parse(ci.originalPurchaseDate) : NaN;
+      return Number.isFinite(d) && d < Date.parse(this.PAID_UNTIL);
+    } catch(_){ return false; }
+  },
   _entitled(ci){
-    try { return !!(ci && ci.entitlements && ci.entitlements.active && ci.entitlements.active[this.ENTITLEMENT]); }
+    try { return !!(ci && ci.entitlements && ci.entitlements.active && ci.entitlements.active[this.ENTITLEMENT])
+                 || this._paidDownload(ci); }
     catch(_){ return false; }
   },
 

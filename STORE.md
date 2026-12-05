@@ -144,24 +144,40 @@ not structural. Still worth doing if not already: enroll in the **Apple Small Bu
    two stay in sync. **Register it in the Apple Developer portal, then in App Store Connect** create
    the app and the non-consumable IAP `note_quest_pro_unlock` — and submit the IAP *with* the first app version,
    not separately (Archtone's lesson: otherwise the app can be approved with a dead paywall).
-## v1.0.1 — the rename update (Note Quest → Note Garden), manual steps
-v1.0 was approved 2026-11-26 as "Note Quest". The code side of the rename is done (the name inside
-the app, the home-screen label, the web page title, CI). `package.json` is at **1.0.1**, and CI now
-stamps that as the App Store version. Steps only Paul can do, in order:
-1. **Release 1.0** if it isn't out yet (App Store Connect → Note Quest → "Release This Version").
-2. **Codemagic** → the Note-Quest app → **Start new build** (workflow "Note Garden iOS"). Wait for the
+## v1.0.1 — rename + free-download fix, manual steps
+v1.0 went live 2026-11-26 as "Note Quest", **by mistake as a $4.99 paid download** on top of the
+$4.99 Pro unlock, so buyers were charged twice. Decided 2026-12-05: **free download + $4.99 Pro
+unlock** (the original plan). v1.0.1 carries both fixes. Already done in code: the new name, and
+**anyone who first downloaded before `IAP.PAID_UNTIL` (2026-12-08 08:00 UTC = end of Dec 7 Pacific)
+gets Pro free**. It uses Apple's original-download date, which survives reinstalls and new phones.
+
+Steps only Paul can do, in order:
+1. **Make the app free by the end of Dec 7.** App Store Connect → Apps → Note Quest → **Pricing and
+   Availability** (left sidebar) → Price Schedule → edit → **USD 0.00 (Free)** → Next → Confirm.
+   It takes effect within hours and needs no review. ⚠️ If this slips past Dec 7, tell Claude to
+   move `PAID_UNTIL` in `app.js` **before** step 3, or late buyers miss their free Pro.
+2. **Pick the new icon** (options in `C:\Users\pehre\Downloads\NoteGarden-Icon-Options\`). Claude
+   swaps it into `assets/icon.png` and pushes. The icon is baked into the build, so do this before step 3.
+3. **Codemagic** → the Note-Quest app → **Start new build** (workflow "Note Garden iOS"). Wait for the
    email saying build 1.0.1 has finished processing.
-3. **App Store Connect** → the app → **+** next to "iOS App" → version **1.0.1**.
-4. **App Information** (left sidebar) → **Name** → `Note Garden: Read Music Notes` → Save.
-5. On the 1.0.1 page, paste the new **Description** from the listing copy above. For **What's New**:
-   > Note Quest is now Note Garden! Same game, same progress, brand-new name.
-6. **Screenshots**: delete the old ones and drag in the new set from
+4. **App Store Connect** → the app → **+** next to "iOS App" → version **1.0.1**.
+5. **App Information** (left sidebar) → **Name** → `Note Garden: Read Music Notes` → Save.
+6. On the 1.0.1 page, paste the new **Description** from the listing copy above. For **What's New**:
+   > Note Quest is now Note Garden, and it's free to download! Everyone who bought the app
+   > before gets Note Garden Pro for free, automatically. Same game, same progress.
+7. **Screenshots**: delete the old ones and drag in the new set from
    `C:\Users\pehre\Downloads\NoteGarden-AppStore-Screenshots\` (the same three device folders as before).
-7. **In-App Purchases** → Note Quest Pro → English (U.S.) localization → Display Name `Note Garden Pro`.
-8. Back on 1.0.1: **Build** → pick the new build → **Add for Review** → **Submit for Review**.
-   If it stalls for about a week, use the expedite form (that's what got 1.0 through).
-Kids keep all their progress and Pro, because the bundle id, product id and on-device storage keys
-are unchanged.
+8. **In-App Purchases** → Note Quest Pro → English (U.S.) localization → Display Name `Note Garden Pro`.
+9. **App Review Information → Notes**, add:
+   > v1.0 was accidentally released as a paid app. It is now free with an optional Pro unlock. Users
+   > whose original download predates 2026-12-08 (per the App Store receipt's original purchase date)
+   > receive Pro at no charge, so nobody pays twice.
+10. Back on 1.0.1: **Build** → pick the new build → **Add for Review** → **Submit for Review**.
+    If it stalls for about a week, use the expedite form (that's what got 1.0 through).
+11. **After release**, check on a phone that downloaded the paid v1.0: Pro should be unlocked with no
+    purchase. If it isn't, tap **Restore Purchases** (that reloads Apple's receipt) and tell Claude.
+
+Kids keep all their progress, because the bundle id, product id and on-device storage keys are unchanged.
 
 ## Walkthrough — what's reusable from Archtone vs. new for Note Quest
 

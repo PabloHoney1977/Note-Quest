@@ -70,6 +70,9 @@ A complete, playable **treble + bass clef note-reading game** with modes, reward
 - **IAP** (`IAP` object): RevenueCat entitlement `pro`, product `note_quest_pro_unlock`. Native path uses
   the Capacitor plugin (`window.Purchases`, key `window.__RC_KEY__`); web/PWA falls back to a local
   unlock (`nq-pro`) so it's testable on Pages. `UpgradeSheet` does purchase + restore. No dev toggle.
+  **Early-buyer Pro:** v1.0 went live 2026-11-26 as a $4.99 *paid* download by mistake. From v1.0.1 the app
+  is free, and `IAP._paidDownload` grants Pro to anyone whose RevenueCat `originalPurchaseDate` is before
+  `IAP.PAID_UNTIL`. **Never remove it or move the cutoff earlier**: those people already paid.
 - **App Store / Kids-category compliance:** `ParentalGate` (spelled-out multiplication + keypad) guards
   purchase, restore and the external Privacy/Support links (`Footer`). `IS_NATIVE` → `track()` is a
   no-op in the iOS app (Kids category bars third-party analytics) and `IAP` never takes the web

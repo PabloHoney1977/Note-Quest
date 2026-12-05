@@ -263,3 +263,21 @@ test('CI stamps the App Store version from package.json', () => {
   assert.match(read('codemagic.yaml'), /agvtool new-marketing-version "\$VER"/,
     'without this, every update is uploaded as 1.0 and refused (closed version train)');
 });
+
+/* ── v1.0 was sold as a $4.99 paid download by mistake; those buyers must get Pro for free ── */
+test('people who paid for the v1.0 download get Pro without buying it again', () => {
+  const { IAP } = load();
+  const none = { entitlements: { active: {} } };
+  // A v1.0 buyer (the app went live 2026-11-26) — even with no Pro purchase on record.
+  assert.strictEqual(IAP._entitled({ ...none, originalPurchaseDate: '2026-11-28T15:04:00Z' }), true);
+  // Someone who first downloaded the free app later must still buy Pro.
+  assert.strictEqual(IAP._entitled({ ...none, originalPurchaseDate: '2027-01-10T12:00:00Z' }), false);
+  // No date on record (receipt not loaded yet) is not treated as a paid buyer.
+  assert.strictEqual(IAP._entitled({ ...none, originalPurchaseDate: null }), false);
+  assert.strictEqual(IAP._entitled(none), false);
+  // Buying Pro still works as before, whatever the download date.
+  assert.strictEqual(IAP._entitled({ entitlements: { active: { pro: {} } },
+    originalPurchaseDate: '2027-01-10T12:00:00Z' }), true);
+  // The cutoff must be on/after launch day, or the early buyers would be locked out.
+  assert.ok(Date.parse(IAP.PAID_UNTIL) > Date.parse('2026-11-26T16:20:59Z'));
+});
