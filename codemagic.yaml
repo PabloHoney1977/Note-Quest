@@ -62,6 +62,14 @@ workflows:
       - name: Add iOS platform if missing
         script: |
           if [ ! -d "ios/App" ]; then npx cap add ios; fi
+          # Apps built with the iOS 27 SDK (Xcode 27) must use the "scene" app lifecycle or iOS kills
+          # them the instant they open (build 1.0.1 crashed this way, 2026-12-05). The project only
+          # gets it from @capacitor/cli >= 8.5. Refuse to build an app that would crash on launch.
+          if ! grep -q UIApplicationSceneManifest ios/App/App/Info.plist || [ ! -f ios/App/App/SceneDelegate.swift ]; then
+            echo "iOS project lacks the UIScene lifecycle (SceneDelegate + UIApplicationSceneManifest)."
+            echo "It would crash on launch when built with Xcode 27. Upgrade @capacitor/cli to 8.5 or later."
+            exit 1
+          fi
 
       # App icons come from assets/icon.png (1024×1024), via the pinned @capacitor/assets devDep.
       # This must NOT fail silently: shipping Capacitor's placeholder icon is an automatic rejection,

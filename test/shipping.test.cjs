@@ -297,3 +297,15 @@ test('the 1024px App Store icon is exactly 1024x1024 with no transparency', () =
   // Colour type 2 = plain RGB. 6 (RGBA) or 4 (grey+alpha) means the file can hold see-through pixels.
   assert.strictEqual(png[25], 2, 'assets/icon.png must be RGB with no alpha channel');
 });
+
+/* ── iOS 27 SDK: an app without the UIScene lifecycle is killed the moment it opens ── */
+test('the Capacitor CLI is new enough to generate the scene-based iOS project', () => {
+  // codemagic.yaml generates ios/ with `npx cap add ios`, from the CLI's own template. Only
+  // @capacitor/cli 8.5+ ships SceneDelegate; 8.4 built an app that crashed at launch on iOS 27
+  // (build 1.0.1, 2026-12-05).
+  const lock = JSON.parse(read('package-lock.json'));
+  const v = lock.packages['node_modules/@capacitor/cli'].version.split('.').map(Number);
+  assert.ok(v[0] > 8 || (v[0] === 8 && v[1] >= 5), `@capacitor/cli is ${v.join('.')}; needs 8.5+`);
+  assert.match(read('codemagic.yaml'), /UIApplicationSceneManifest/,
+    'CI must refuse to build an iOS project without the scene lifecycle');
+});
