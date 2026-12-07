@@ -46,12 +46,34 @@ function buildSteps(rootLetter, rootOct, lo, hi){
 /* ── Clefs ──
  * free  = on-staff notes (no ledger). pro = ledger-line notes incl. middle C.
  * treble bottom line = E4; bass bottom line = G2 (so middle C lands one ledger above bass). */
+/* lineWords / spaceWords = the classic memory sentences, bottom to top. Each word's first letter IS
+ * the note (a test checks this against `steps`), so the lesson and the miss-review can point at it. */
 const CLEFS = {
   treble: { name:'Treble', glyph:'𝄞', glyphY:90, glyphSize:74,
-            free:[0,1,2,3,4,5,6,7,8], pro:[-2,-1,9,10], steps: buildSteps('E',4,-4,12) },
+            free:[0,1,2,3,4,5,6,7,8], pro:[-2,-1,9,10], steps: buildSteps('E',4,-4,12),
+            lineWords:['Every','Good','Boy','Does','Fine'], spaceWords:['F','A','C','E'],
+            spaceTag:'The spaces spell FACE!' },
   bass:   { name:'Bass',   glyph:'𝄢', glyphY:70, glyphSize:52,
-            free:[0,1,2,3,4,5,6,7,8], pro:[-2,-1,9,10], steps: buildSteps('G',2,-4,12) },
+            free:[0,1,2,3,4,5,6,7,8], pro:[-2,-1,9,10], steps: buildSteps('G',2,-4,12),
+            lineWords:['Good','Boys','Do','Fine','Always'], spaceWords:['All','Cows','Eat','Grass'],
+            spaceTag:null },
 };
+
+/* How to work a note out — shown when a kid misses it, so the answer comes with a way to remember it.
+ * On the staff: which line/space it is + the memory sentence with that word picked out.
+ * Off the staff (ledger notes): count letter by letter from the nearest staff edge. */
+function hintFor(clef, step){
+  const def = CLEFS[clef], n = def.steps[step];
+  if (step >= 0 && step <= 8){
+    const line = step % 2 === 0, idx = line ? step/2 : (step-1)/2;
+    return { kind: line ? 'line' : 'space', idx, words: line ? def.lineWords : def.spaceWords,
+             where: (line ? 'Line ' : 'Space ') + (idx+1) + ' from the bottom' };
+  }
+  const below = step < 0, edge = below ? 0 : 8, dir = below ? -1 : 1, path = [];
+  for (let s = edge; s !== step + dir; s += dir) path.push(def.steps[s].l);
+  return { kind:'off', path, idx: path.length - 1, middleC: midiOf(n) === 60,
+           where: 'Count ' + (below ? 'down from the bottom line' : 'up from the top line') };
+}
 
 /* Build the pool of {clef,step} questions for the current level + clef mode. */
 function buildPool(isPro, clefMode){
@@ -242,8 +264,9 @@ const IAP = {
 };
 
 /* ── Staff with a single note (treble or bass), optional accidental ── */
-function Staff({ clef, step, acc }){
+function Staff({ clef, step, acc, color, label }){
   const W = 320, H = 150, x0 = 24, x1 = W-16, noteX = 220;
+  const ink = color || 'var(--note)';
   const def = CLEFS[clef];
   const lines = [0,1,2,3,4].map(i => 40 + i*LS);   // 5 staff lines
   const y = yForStep(step);
@@ -255,6 +278,10 @@ function Staff({ clef, step, acc }){
   return e('svg',{ viewBox:`0 0 ${W} ${H}`, width:'100%',
       className:'nq-staff',   // max-width lives in CSS so it can grow on iPad (see index.html)
       style:{ display:'block', margin:'0 auto', transform:'translateZ(0)', WebkitTransform:'translateZ(0)' } },
+    // review mode: light up the line or space the note sits on, so "line 3" / "space 2" is visible
+    (label && step >= 0 && step <= 8) ? (step % 2 === 0
+      ? e('line',{ x1:x0, y1:y, x2:x1, y2:y, stroke:ink, strokeWidth:5, opacity:.35, strokeLinecap:'round' })
+      : e('rect',{ x:x0, y:y-LS/2, width:x1-x0, height:LS, fill:ink, opacity:.16 })) : null,
     // staff lines
     lines.map((ly,i)=>e('line',{ key:i, x1:x0, y1:ly, x2:x1, y2:ly, stroke:'var(--staff)', strokeWidth:1.6 })),
     // clef glyph (decorative — serif fonts render it; game works regardless)
@@ -262,13 +289,122 @@ function Staff({ clef, step, acc }){
     // ledger lines through the note when needed
     ledgers.map((s,i)=>e('line',{ key:'l'+i, x1:noteX-16, y1:yForStep(s), x2:noteX+16, y2:yForStep(s), stroke:'var(--staff)', strokeWidth:1.6 })),
     // accidental glyph, to the left of the note head
-    acc ? e('text',{ x:noteX-16, y:y+8, fontSize:26, fill:'var(--note)', textAnchor:'end',
+    acc ? e('text',{ x:noteX-16, y:y+8, fontSize:26, fill:ink, textAnchor:'end',
       style:{ fontFamily:'Georgia,"Times New Roman",serif', fontWeight:700 } }, acc===1?'♯':'♭') : null,
     // note head
-    e('ellipse',{ cx:noteX, cy:y, rx:11, ry:8.5, fill:'var(--note)', stroke:'var(--note)' }),
+    e('ellipse',{ cx:noteX, cy:y, rx:11, ry:8.5, fill:ink, stroke:ink }),
     // stem (up on the right, down on the left, per convention)
-    e('line',{ x1:noteX + (stemUp?10:-10), y1: stemUp ? y-2 : y+2, x2:noteX + (stemUp?10:-10), y2:stemY, stroke:'var(--note)', strokeWidth:2.4 })
+    e('line',{ x1:noteX + (stemUp?10:-10), y1: stemUp ? y-2 : y+2, x2:noteX + (stemUp?10:-10), y2:stemY, stroke:ink, strokeWidth:2.4 }),
+    // review mode: the note's name written right beside it
+    label ? e('text',{ x:noteX+20, y:y+9, fontSize:26, fontWeight:900, fill:ink }, label) : null
   );
+}
+
+/* Memory-sentence chips: "Every Good Boy Does Fine" with each word's first letter (= the note) big.
+ * `idx` lights one word up; `onTap(i)` makes the words tappable (lesson). */
+function WordChips({ words, idx, onTap, small }){
+  return e('div',{style:{display:'flex',justifyContent:'center',gap:small?4:6,flexWrap:'wrap'}},
+    words.map((w,i) => { const on = i === idx;
+      return e('button',{ key:i, onClick: onTap ? ()=>onTap(i) : undefined, disabled:!onTap,
+        style:{ padding: small ? '4px 7px' : '7px 10px', borderRadius:10, cursor: onTap ? 'pointer' : 'default',
+          border:'1px solid '+(on?'var(--good)':'var(--border)'), background: on ? 'var(--good)' : 'var(--bg)',
+          color: on ? '#fff' : 'var(--txt)', fontWeight:700, fontSize: small ? '.82rem' : '.95rem',
+          transform: on ? 'scale(1.08)' : 'none', transition:'transform .15s, background .15s', opacity:1 } },
+        e('span',{style:{fontSize: small ? '1.05rem' : '1.3rem', fontWeight:900}}, w[0]), w.slice(1));
+    }));
+}
+
+/* What a kid sees after a miss: the right name, which line/space it's on, and the memory trick for it. */
+function MissReview({ clef, step, note, acc, tapped, tappedAcc }){
+  const h = hintFor(clef, step), name = noteName(note, acc);
+  let accTip = null;
+  if (tapped === note.l && tappedAcc !== acc)
+    accTip = acc ? 'Right letter! Now look for the '+accSym(acc)+' in front of the note.'
+                 : 'Right letter! This one has no sharp or flat — it’s plain '+note.l+'.';
+  else if (acc) accTip = 'The '+accSym(acc)+' makes it a little '+(acc===1?'higher':'lower')+': '+name+'.';
+  return e('div',{style:{textAlign:'center',marginTop:2}},
+    e('div',{style:{fontSize:'.95rem',fontWeight:700}},
+      'Oops — not ', tapped + accSym(tappedAcc), '. This note is ',
+      e('span',{style:{color:'var(--good)',fontWeight:900,fontSize:'1.25rem'}}, name), '.'),
+    e('div',{style:{margin:'10px auto 0',maxWidth:340,padding:'10px 10px 12px',borderRadius:14,background:'var(--bg)',border:'1px solid var(--border)'}},
+      e('div',{style:{fontSize:'.72rem',color:'var(--hint)',letterSpacing:'.05em',fontWeight:800,marginBottom:7}},
+        '💡 ' + h.where.toUpperCase() + ':'),
+      e(WordChips,{ words: h.kind==='off' ? h.path : h.words, idx:h.idx, small:true }),
+      h.kind==='space' && CLEFS[clef].spaceTag ? e('div',{style:{fontSize:'.78rem',color:'var(--hint)',marginTop:6}}, CLEFS[clef].spaceTag) : null,
+      h.middleC ? e('div',{style:{fontSize:'.8rem',fontWeight:800,marginTop:6}}, 'That’s Middle C! 🎹') : null),
+    accTip ? e('div',{style:{fontSize:'.8rem',color:'var(--hint)',marginTop:8}}, accTip) : null,
+    e('div',{style:{fontSize:'.85rem',fontWeight:800,color:'var(--good)',marginTop:10}}, 'Tap '+note.l+' to keep going 👇')
+  );
+}
+
+/* Lesson staff: several notes in a row (whole notes, no stems), letter names underneath.
+ * `active` lights one up; tapping a note plays it. */
+function LessonStaff({ clef, steps, active, onTap }){
+  const W = 320, H = 150, x0 = 24, x1 = W-12, def = CLEFS[clef];
+  const xa = 104, xb = W-30, gap = steps.length > 1 ? (xb-xa)/(steps.length-1) : 0;
+  const lines = [0,1,2,3,4].map(i => 40 + i*LS);
+  return e('svg',{ viewBox:`0 0 ${W} ${H}`, width:'100%', className:'nq-staff',
+      style:{ display:'block', margin:'0 auto', transform:'translateZ(0)', WebkitTransform:'translateZ(0)' } },
+    lines.map((ly,i)=>e('line',{ key:i, x1:x0, y1:ly, x2:x1, y2:ly, stroke:'var(--staff)', strokeWidth:1.6 })),
+    e('text',{ x:x0+6, y:def.glyphY, fontSize:def.glyphSize, fill:'var(--staff)', style:{fontFamily:'Georgia,"Times New Roman",serif'} }, def.glyph),
+    steps.map((st,i) => { const x = xa + i*gap, y = yForStep(st), on = i === active, ink = on ? 'var(--good)' : 'var(--note)';
+      return e('g',{ key:i, onClick: onTap ? ()=>onTap(i) : undefined, style:{ cursor:'pointer' } },
+        e('rect',{ x:x-13, y:30, width:26, height:H-30, fill:'transparent' }),      // fat tap target
+        e('ellipse',{ cx:x, cy:y, rx: on?12.5:11, ry: on?9.5:8.5, fill:ink }),
+        e('text',{ x, y:H-8, fontSize: on?20:17, fontWeight:900, textAnchor:'middle', fill: on ? 'var(--good)' : 'var(--txt)' }, def.steps[st].l));
+    }));
+}
+
+/* "Learn the notes" — a 3-page lesson: lines (Every Good Boy Does Fine), spaces (FACE), then both
+ * together climbing the alphabet. Shown once on first launch (nq-intro) and from the 📖 button. */
+function LearnSheet({ clefs, startClef, onClose }){
+  const [clef, setClef] = React.useState(startClef);
+  const [page, setPage] = React.useState(0);
+  const [act, setAct]   = React.useState(-1);
+  const timers = React.useRef([]);
+  const stop = () => { timers.current.forEach(clearTimeout); timers.current = []; };
+  React.useEffect(() => stop, []);
+  React.useEffect(() => { stop(); setAct(-1); }, [page, clef]);
+  const def = CLEFS[clef];
+  const pages = [
+    { title:'Notes on the lines', steps:[0,2,4,6,8], words:def.lineWords,
+      intro:'The 5 lines, from the bottom up. Remember them with:' },
+    { title:'Notes in the spaces', steps:[1,3,5,7], words:def.spaceWords, tag:def.spaceTag,
+      intro:'The 4 spaces between the lines, from the bottom up:' },
+    { title:'Put them together', steps:[0,1,2,3,4,5,6,7,8], words:null,
+      intro:'Line, space, line, space… going up, the letters just climb the alphabet.' },
+  ];
+  const pg = pages[page], last = page === pages.length - 1;
+  const hit = (i) => { stop(); setAct(i); tone(midiOf(def.steps[pg.steps[i]])); };
+  const playAll = () => {
+    stop();
+    pg.steps.forEach((st,i) => timers.current.push(setTimeout(() => { setAct(i); tone(midiOf(def.steps[st])); }, i*520)));
+    timers.current.push(setTimeout(() => setAct(-1), pg.steps.length*520 + 400));
+  };
+  const btn = (primary) => ({ flex:1, padding:13, borderRadius:14, cursor:'pointer', fontWeight:800, fontSize:'1rem',
+    background: primary ? 'var(--accent)' : 'transparent', color: primary ? '#fff' : 'var(--txt)',
+    border: primary ? 'none' : '1px solid var(--border)' });
+  return e('div',{ style:{ position:'fixed', inset:0, background:'rgba(20,10,40,.6)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:58, padding:16 } },
+    e('div',{ style:{ width:'100%', maxWidth:520, background:'var(--bg2)', borderRadius:20, padding:'18px 16px 20px', border:'1px solid var(--border)', textAlign:'center', maxHeight:'94vh', overflowY:'auto', position:'relative' } },
+      e('button',{ onClick:onClose, title:'Close', style:{ position:'absolute', top:10, right:12, background:'transparent', border:'none', cursor:'pointer', fontSize:'1.2rem', color:'var(--hint)' } }, '✕'),
+      e('div',{style:{fontSize:'.72rem',color:'var(--hint)',letterSpacing:'.08em',fontWeight:800}}, '📖 LEARN THE NOTES'),
+      clefs.length > 1 ? e('div',{style:{display:'flex',gap:6,maxWidth:220,margin:'10px auto 0'}},
+        clefs.map(c => e('button',{ key:c, onClick:()=>setClef(c), style:{ flex:1, padding:'6px 0', borderRadius:10, cursor:'pointer', fontSize:'.76rem', fontWeight:800,
+          border:'1px solid var(--border)', background: c===clef ? 'var(--accent)' : 'transparent', color: c===clef ? '#fff' : 'var(--txt)' } }, CLEFS[c].name+' clef'))) : null,
+      e('div',{style:{fontSize:'1.3rem',fontWeight:900,margin:'8px 0 2px'}}, pg.title),
+      e('div',{style:{fontSize:'.88rem',color:'var(--hint)',marginBottom:6,lineHeight:1.4}}, pg.intro),
+      e(LessonStaff,{ clef, steps:pg.steps, active:act, onTap:hit }),
+      pg.words ? e('div',{style:{marginTop:8}}, e(WordChips,{ words:pg.words, idx:act, onTap:hit })) : null,
+      pg.tag ? e('div',{style:{fontSize:'.9rem',fontWeight:800,marginTop:8}}, pg.tag) : null,
+      e('button',{ onClick:playAll, style:{ marginTop:12, padding:'9px 18px', borderRadius:20, cursor:'pointer', fontWeight:800, fontSize:'.88rem',
+        border:'1px solid var(--accent)', background:'transparent', color:'var(--accent)' } }, '🔊 Hear them'),
+      e('div',{style:{fontSize:'.75rem',color:'var(--hint)',marginTop:6}}, 'Tap any note to hear it.'),
+      e('div',{style:{display:'flex',justifyContent:'center',gap:6,margin:'14px 0 12px'}},
+        pages.map((_,i)=>e('div',{ key:i, style:{ width:8, height:8, borderRadius:4, background: i===page ? 'var(--accent)' : 'var(--border)' } }))),
+      e('div',{style:{display:'flex',gap:8}},
+        page > 0 ? e('button',{ onClick:()=>setPage(page-1), style:btn(false) }, '◀ Back') : null,
+        e('button',{ onClick:()=> last ? onClose() : setPage(page+1), style:btn(true) }, last ? 'Let’s play! ▶' : 'Next ▶'))
+    ));
 }
 
 /* ── Parental gate ──
@@ -559,7 +695,13 @@ function App(){
   const [timeLeft,setTimeLeft] = React.useState(MODES.timed.seconds);
   const [lives, setLives]      = React.useState(MODES.lives.lives);
   const [phase, setPhase]      = React.useState('play');   // 'play' | 'results'
-  const [fb, setFb]       = React.useState(null);   // {ok, letter} feedback flash, or null
+  const [fb, setFb]       = React.useState(null);   // {ok, letter} correct-answer flash, or null
+  // after a miss the game pauses on the note with its name + memory trick until the kid taps the
+  // right letter: {tapped, tappedAcc, outOfLives}, or null
+  const [review, setReview] = React.useState(null);
+  const [learn, setLearn] = React.useState(() => localStorage.getItem('nq-intro') !== '1');   // first-launch lesson
+  // missed notes come back a couple of questions later, so the kid gets to read them again right away
+  const retry = React.useRef([]);
   const [reward, setReward] = React.useState(null); // milestone celebration, or null
   const [upg, setUpg]     = React.useState(false);
   const isPro = pro;
@@ -592,22 +734,31 @@ function App(){
   React.useEffect(()=>{ localStorage.setItem('nq-shelf', JSON.stringify(shelf)); },[shelf]);
   React.useEffect(()=>{ track('app.loaded'); },[]);
   // when the pool/accidentals change, serve a fresh question — without ending the run
-  React.useEffect(()=>{ setFb(null); setSelAcc(0); setQ(pick()); },[pick]);
+  React.useEffect(()=>{ retry.current = []; setFb(null); setReview(null); setSelAcc(0); setQ(pick()); },[pick]);
+
+  // next question: a missed note whose turn has come round again, else a random one
+  const nextQ = () => {
+    retry.current.forEach(r => { r.wait--; });
+    const i = retry.current.findIndex(r => r.wait <= 0);
+    if (i >= 0) return { ...retry.current.splice(i, 1)[0].q, again:true };
+    return pick();
+  };
+  const closeLearn = () => { localStorage.setItem('nq-intro','1'); setLearn(false); };
 
   // start a fresh run for the current mode
   const startRun = React.useCallback(() => {
     setScore(0); setStreak(0); setAnswered(0); setCorrect(0); setRunBest(0);
-    setTimeLeft(MODES.timed.seconds); setLives(MODES.lives.lives);
-    setFb(null); setReward(null); setSelAcc(0); setPhase('play'); setQ(pick());
+    setTimeLeft(MODES.timed.seconds); setLives(MODES.lives.lives); retry.current = [];
+    setFb(null); setReview(null); setReward(null); setSelAcc(0); setPhase('play'); setQ(pick());
   }, [pick]);
 
-  // countdown for timed mode
+  // countdown for timed mode (paused while a miss is being reviewed — learning shouldn't cost time)
   React.useEffect(()=>{
-    if (phase!=='play' || effMode!=='timed') return;
+    if (phase!=='play' || effMode!=='timed' || review || learn) return;
     if (timeLeft<=0){ setPhase('results'); track('run.ended',{mode:'timed'}); return; }
     const id = setTimeout(()=> setTimeLeft(t=>t-1), 1000);
     return ()=>clearTimeout(id);
-  },[phase, effMode, timeLeft]);
+  },[phase, effMode, timeLeft, review, learn]);
 
   const note = CLEFS[q.clef].steps[q.step];
 
@@ -650,28 +801,38 @@ function App(){
 
   const answer = (letter) => {
     if (fb || phase!=='play') return;     // ignore taps during flash / results
+    if (review){                          // reviewing a miss: only the right letter moves on
+      tone(midiOf(note) + q.acc);
+      if (letter !== note.l) return;
+      setReview(null);
+      if (review.outOfLives){ setPhase('results'); track('run.ended',{mode:'lives'}); }
+      else { setSelAcc(0); setQ(nextQ()); }
+      return;
+    }
     const ok = letter === note.l && selAcc === q.acc;   // letter and accidental must both match
     tone(midiOf(note) + q.acc);
-    setFb({ ok, letter });
     setAnswered(a => a+1);
-    let outOfLives = false;
     if (ok){
+      setFb({ ok, letter });
       const ns = streak + 1;
       setStreak(ns); setCorrect(c => c+1); setScore(s => s + 10 + streak*2);
       setRunBest(b => Math.max(b, ns));
       if (ns > best){ setBest(ns); localStorage.setItem('nq-best', ns); }
       if (ns % 5 === 0) celebrate(ns);
       advanceWorkshop();
+      setTimeout(()=>{ setFb(null); setSelAcc(0); setQ(nextQ()); }, 520);
     } else {
       setStreak(0);
       track('note.missed', { note: noteName(note, q.acc) + note.o, clef: q.clef });
+      let outOfLives = false;
       if (effMode==='lives'){ const nl = lives-1; setLives(nl); outOfLives = nl<=0; }
+      // queue it to come back after two other notes (once — re-missing just resets its wait)
+      const key = q.clef + q.step + ':' + q.acc;
+      retry.current = retry.current.filter(r => r.key !== key);
+      retry.current.push({ key, wait:3, q:{ clef:q.clef, step:q.step, acc:q.acc } });
+      setReview({ tapped:letter, tappedAcc:selAcc, outOfLives });
+      setSelAcc(q.acc);                   // show the right ♮/♯/♭ selected while reviewing
     }
-    setTimeout(()=>{
-      setFb(null);
-      if (outOfLives){ setPhase('results'); track('run.ended',{mode:'lives'}); }
-      else { setSelAcc(0); setQ(pick()); }
-    }, ok ? 520 : 1100);
   };
 
   const card = { background:'var(--bg2)', border:'1px solid var(--border)', borderRadius:18, padding:16, marginBottom:14 };
@@ -705,6 +866,8 @@ function App(){
         : e('button',{ onClick:()=>{ setUpg(true); track('paywall.shown',{feature:'header'}); },
             style:{ padding:'5px 10px', borderRadius:20, cursor:'pointer', fontSize:'.72rem', fontWeight:800,
               border:'1px solid var(--accent)', background:'transparent', color:'var(--accent)' } }, 'Unlock ✦'),
+      e('button',{ onClick:()=>setLearn(true), title:'Learn the notes',
+        style:{ padding:'5px 9px', borderRadius:20, cursor:'pointer', fontSize:'.85rem', border:'1px solid var(--border)', background:'transparent', color:'var(--txt)' } }, '📖'),
       e('button',{ onClick:()=>{ setWsOpen(true); track('workshop.opened'); }, title:'Instrument Workshop',
         style:{ padding:'5px 9px', borderRadius:20, cursor:'pointer', fontSize:'.85rem', border:'1px solid var(--border)', background:'transparent', color:'var(--txt)' } }, '🔨'),
       e('button',{ onClick:()=>setTheme(theme==='light'?'dark':'light'),
@@ -736,14 +899,16 @@ function App(){
             'Sharps & Flats ♯♭' + (effAcc ? '  ✓' : '') + (!isPro ? '  🔒' : '')),
 
           e('div',{style:{...card, position:'relative', overflow:'hidden'}},
-            e(Staff,{ clef:q.clef, step:q.step, acc:q.acc }),
-            e('div',{style:{textAlign:'center',fontSize:'.85rem',color:'var(--hint)',marginTop:4}}, 'What note is this?'),
-            // plain correct/wrong flash (suppressed during a milestone celebration)
+            e(Staff,{ clef:q.clef, step:q.step, acc:q.acc,
+              color: review ? 'var(--good)' : null, label: review ? noteName(note, q.acc) : null }),
+            review
+              ? e(MissReview,{ clef:q.clef, step:q.step, note, acc:q.acc, tapped:review.tapped, tappedAcc:review.tappedAcc })
+              : e('div',{style:{textAlign:'center',fontSize:'.85rem',color: q.again ? 'var(--accent)' : 'var(--hint)',marginTop:4,fontWeight: q.again ? 800 : 400}},
+                  q.again ? 'This one again — you’ve got it! 💪' : 'What note is this?'),
+            // correct flash (suppressed during a milestone celebration)
             (fb && !reward) ? e('div',{style:{ position:'absolute', inset:0, display:'flex', flexDirection:'column',
-                alignItems:'center', justifyContent:'center', borderRadius:18,
-                background: fb.ok?'rgba(34,197,94,.16)':'rgba(239,68,68,.16)' }},
-                e('div',{style:{fontSize:'2.4rem'}}, fb.ok?'✅':'❌'),
-                !fb.ok ? e('div',{style:{fontWeight:800,marginTop:4}}, 'It was '+noteName(note, q.acc)) : null
+                alignItems:'center', justifyContent:'center', borderRadius:18, background:'rgba(34,197,94,.16)' }},
+                e('div',{style:{fontSize:'2.4rem'}}, '✅')
               ) : null,
             // milestone reward burst: falling confetti + a popping sticker badge
             reward ? e('div',{style:{ position:'absolute', inset:0, pointerEvents:'none', borderRadius:18,
@@ -768,9 +933,12 @@ function App(){
           ) : null,
 
           e('div',{style:{display:'grid',gridTemplateColumns:'repeat(7,1fr)',gap:6,marginBottom:14}},
-            LETTERS.map(L => e('button',{ key:L, onClick:()=>answer(L),
+            LETTERS.map(L => { const right = review && L === note.l, missed = review && !right && L === review.tapped;
+              return e('button',{ key:L, onClick:()=>answer(L),
               style:{ padding:'18px 0', borderRadius:14, cursor:'pointer', fontWeight:800, fontSize:'1.15rem',
-                border:'1px solid var(--border)', background:'var(--bg2)', color:'var(--txt)' } }, L))
+                border:'1px solid '+(right ? 'var(--good)' : missed ? 'var(--bad)' : 'var(--border)'),
+                background: right ? 'var(--good)' : 'var(--bg2)', color: right ? '#fff' : 'var(--txt)',
+                opacity: review && !right ? .4 : 1, animation: right ? 'nq-glow 1.1s ease-in-out infinite' : 'none' } }, L); })
           ),
 
           !isPro ? e('button',{ onClick:()=>{ setUpg(true); track('paywall.shown',{feature:'Harder notes'}); },
@@ -783,7 +951,8 @@ function App(){
 
     upg ? e(UpgradeSheet,{ onClose:()=>setUpg(false) }) : null,
     workshop ? e(WorkshopModal,{ ws:workshop, build, onChoose:chooseOption, onClose:()=>setWorkshop(null) }) : null,
-    wsOpen ? e(WorkshopSheet,{ build, shelf, onClose:()=>setWsOpen(false) }) : null
+    wsOpen ? e(WorkshopSheet,{ build, shelf, onClose:()=>setWsOpen(false) }) : null,
+    learn ? e(LearnSheet,{ clefs: isPro ? ['treble','bass'] : ['treble'], startClef: effClef==='bass' ? 'bass' : 'treble', onClose:closeLearn }) : null
   );
 }
 

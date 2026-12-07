@@ -173,3 +173,44 @@ test('the PRICE fallback is a plain formatted price', () => {
 test('there are stickers to award', () => {
   assert.ok(Array.isArray(A.STICKERS) && A.STICKERS.length > 0);
 });
+
+/* ── Learning aids: the memory sentences and the hint shown after a miss ── */
+for (const clef of ['treble', 'bass']) {
+  test(`${clef} memory sentences spell the real line and space notes`, () => {
+    const d = A.CLEFS[clef];
+    assert.deepStrictEqual(d.lineWords.map(w => w[0]), [0, 2, 4, 6, 8].map(s => d.steps[s].l));
+    assert.deepStrictEqual(d.spaceWords.map(w => w[0]), [1, 3, 5, 7].map(s => d.steps[s].l));
+  });
+
+  test(`${clef} hint points at the word whose first letter is the note, for every staff note`, () => {
+    for (let s = 0; s <= 8; s++) {
+      const h = A.hintFor(clef, s);
+      assert.strictEqual(h.kind, s % 2 ? 'space' : 'line');
+      assert.strictEqual(h.words[h.idx][0], A.CLEFS[clef].steps[s].l, `${clef} step ${s}`);
+    }
+  });
+
+  test(`${clef} ledger-note hints count letter by letter from the staff and end on the note`, () => {
+    for (const s of A.CLEFS[clef].pro) {
+      const h = A.hintFor(clef, s);
+      assert.strictEqual(h.kind, 'off');
+      assert.strictEqual(h.path[h.idx], A.CLEFS[clef].steps[s].l);
+      assert.strictEqual(h.path[0], A.CLEFS[clef].steps[s < 0 ? 0 : 8].l, 'starts on the edge line');
+      assert.strictEqual(h.path.length, Math.abs(s - (s < 0 ? 0 : 8)) + 1);
+    }
+  });
+}
+
+test('the treble spaces spell FACE and Every Good Boy Does Fine is the treble lines', () => {
+  assert.strictEqual(A.CLEFS.treble.spaceWords.join(''), 'FACE');
+  assert.strictEqual(A.CLEFS.treble.lineWords.join(' '), 'Every Good Boy Does Fine');
+});
+
+test('middle C hints say so, on both clefs; other ledger notes do not', () => {
+  assert.deepStrictEqual(A.hintFor('treble', -2).path, ['E', 'D', 'C']);
+  assert.deepStrictEqual(A.hintFor('bass', 10).path, ['A', 'B', 'C']);
+  assert.ok(A.hintFor('treble', -2).middleC);
+  assert.ok(A.hintFor('bass', 10).middleC);
+  assert.ok(!A.hintFor('treble', 10).middleC);
+  assert.ok(!A.hintFor('bass', -2).middleC);
+});

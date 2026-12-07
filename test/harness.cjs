@@ -9,7 +9,7 @@ const { join } = require('node:path');
 // Symbols under test — everything here is pure logic, no React or DOM involved.
 const EXPORTS = [
   'PC', 'SEQ', 'LS', 'BOTTOM_Y', 'yForStep', 'needsLedgerBelow', 'needsLedgerAbove',
-  'midiOf', 'buildSteps', 'CLEFS', 'buildPool', 'MODES', 'STICKERS',
+  'midiOf', 'buildSteps', 'CLEFS', 'hintFor', 'buildPool', 'MODES', 'STICKERS',
   'LETTERS', 'ACCIDENTALS', 'accSym', 'noteName', 'canSharp', 'canFlat', 'PRICE', 'SITE',
   'IAP',   // identifiers only — the store calls are never exercised here
 ];

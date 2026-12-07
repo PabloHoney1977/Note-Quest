@@ -53,6 +53,20 @@ A complete, playable **treble + bass clef note-reading game** with modes, reward
   (`phase`), `Results` screen (score / accuracy / best streak / sticker shelf).
 - **Rewards**: streak milestones (every 5) fire a confetti burst + popping sticker badge;
   collectible `STICKERS` persisted in `nq-stickers`. Keyframes `nq-fall/nq-badge/nq-pop` in `index.html`.
+- **Teaching, not just testing** (added 2026-12-07, Paul's request — "it's a test, not very helpful for
+  actually learning"). Three parts, all free:
+  - `LearnSheet` (📖 header button; auto-opens once on first launch, flag `nq-intro`): 3 pages — lines
+    with *Every Good Boy Does Fine*, spaces spelling *FACE*, then all 9 climbing the alphabet. Tap a note
+    or word to hear it, or "Hear them" plays the run. Bass (*Good Boys Do Fine Always* / *All Cows Eat
+    Grass*) appears as a clef toggle for Pro. Sentences live on `CLEFS[*].lineWords/spaceWords`; a test
+    checks each word's first letter against the real staff pitches.
+  - **Miss review** (`MissReview` + `hintFor(clef,step)`): a wrong answer no longer flashes and moves on.
+    The game pauses on the note, drawn green with its name beside it and its line/space lit, shows the
+    memory sentence with that word picked out (ledger notes: "count up from the top line: F → G → A";
+    Middle C is called out), and the right letter pulses until the kid taps it. The Timed clock pauses
+    during review; in Lives mode the results screen waits until after it.
+  - **Missed notes come back**: `retry` ref queues each miss to reappear after two other notes, flagged
+    "This one again — you've got it!".
 - **Sharps/flats** (`nq-acc`, Pro): opt-in toggle. `pick()` attaches a sensible ♯/♭ (~45% of eligible
   notes, skipping E♯/B♯/C♭/F♭); `Staff` draws the accidental glyph; answer needs a ♮/♯/♭ pick
   (`selAcc`) + the letter; audio shifts a semitone.
@@ -131,7 +145,7 @@ exploring *after* v1 ships, not a launch blocker.
      `error` or 5s) that offers Reload, and the `ReactDOM` mount is in try/catch. Guarded by a
      `__nqMounted` flag so a later error can't wipe a running app.
    - `test/shipping.test.cjs` guards both; **verified they actually fail when each bug is put back.**
-9. **Test suite: `npm test` → 42 tests** (`test/theory.test.cjs` + `test/shipping.test.cjs`), wired
+9. **Test suite: `npm test` → 57 tests** (`test/theory.test.cjs` + `test/shipping.test.cjs`), wired
    into `codemagic.yaml` before the build. The whole staff/pitch map is asserted on both clefs.
 10. **Teacher outreach kit** (printable + studio-license concept) — the growth lever, still to do.
 11. ✅ **Two launch decisions settled 2026-10-24 (user's call):**
