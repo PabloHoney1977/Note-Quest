@@ -152,7 +152,7 @@ word, and waits for the right letter), and missed notes coming back two question
 touches purchases, the parental gate or data, so App Review has nothing new to ask about.
 
 Steps only Paul can do, in order:
-1. **Codemagic** → the Note-Quest app → **Start new build** → branch `main`, workflow "Note Garden iOS".
+1. ✅ *(done 2026-12-07: built, in TestFlight, checked on device)* **Codemagic** → the Note-Quest app → **Start new build** → branch `main`, workflow "Note Garden iOS".
    Wait for the email saying build 1.0.2 has finished processing.
 2. **App Store Connect** → Note Garden → **+** next to "iOS App" → version **1.0.2**.
 3. **What's New in This Version**:
