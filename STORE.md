@@ -144,7 +144,26 @@ not structural. Still worth doing if not already: enroll in the **Apple Small Bu
    two stay in sync. **Register it in the Apple Developer portal, then in App Store Connect** create
    the app and the non-consumable IAP `note_quest_pro_unlock` — and submit the IAP *with* the first app version,
    not separately (Archtone's lesson: otherwise the app can be approved with a dead paywall).
-## v1.0.1 — rename + free-download fix, manual steps
+## v1.0.2 — "teach, not just test", manual steps
+✅ v1.0.1 is **Ready for Distribution** (confirmed 2026-12-07), so this ships as 1.0.2 (`package.json`
+is already bumped; CI stamps it from there). What's in it: the "Learn the notes" lesson (Every Good
+Boy Does Fine / FACE, auto-shown once), the miss review (shows the note, its line/space and the memory
+word, and waits for the right letter), and missed notes coming back two questions later. Nothing in it
+touches purchases, the parental gate or data, so App Review has nothing new to ask about.
+
+Steps only Paul can do, in order:
+1. **Codemagic** → the Note-Quest app → **Start new build** → branch `main`, workflow "Note Garden iOS".
+   Wait for the email saying build 1.0.2 has finished processing.
+2. **App Store Connect** → Note Garden → **+** next to "iOS App" → version **1.0.2**.
+3. **What's New in This Version**:
+   > New: learn to read notes with "Every Good Boy Does Fine" and "FACE." When you miss a note,
+   > Note Garden now shows you how to remember it — and brings it back so you can get it right.
+4. Description, screenshots and review notes carry over from 1.0.1; nothing to change. (Optional,
+   later: a screenshot of the lesson or the miss review would sell the "it teaches" angle to teachers.)
+5. **Build** → pick build 1.0.2 → **Add for Review** → **Submit for Review**. Expedite form after ~1 week
+   of silence. ⛔ Never "Remove from Review".
+
+## v1.0.1 — rename + free-download fix ✅ Ready for Distribution (2026-12-07)
 v1.0 went live 2026-11-26 as "Note Quest", **by mistake as a $4.99 paid download** on top of the
 $4.99 Pro unlock, so buyers were charged twice. Decided 2026-12-05: **free download + $4.99 Pro
 unlock** (the original plan). v1.0.1 carries both fixes. Already done in code: the new name, and

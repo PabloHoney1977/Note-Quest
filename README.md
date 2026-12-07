@@ -5,7 +5,7 @@ A fun, fast **music note-reading game** for kids and beginners — read the note
 **Why this app:** the discovery channel is uniquely organic — piano/music teachers recommend note-reading apps to their *entire studio* (see how "Note Rush" spread). That word-of-mouth beats paid acquisition, which is the ceiling on the other apps.
 
 ## Status
-🚀 **Approved on the App Store 2026-11-26 (v1.0, as "Note Quest"); renamed to Note Garden in v1.0.1.** (The repo, Pages URL, bundle id and product id keep the old name on purpose — they're invisible to users and can't or shouldn't change.) Treble + bass clef, ledger notes, sharps/flats, Endless/Timed/Lives modes, stickers, Instrument Workshop, RevenueCat IAP, and a Kids-category parental gate. See [`STORE.md`](STORE.md) for the submission kit and remaining manual steps.
+🚀 **Approved on the App Store 2026-11-26 (v1.0, as "Note Quest"); renamed to Note Garden in v1.0.1 (live); v1.0.2 adds the Learn lesson and miss review.** (The repo, Pages URL, bundle id and product id keep the old name on purpose — they're invisible to users and can't or shouldn't change.) Treble + bass clef, ledger notes, sharps/flats, Endless/Timed/Lives modes, stickers, Instrument Workshop, RevenueCat IAP, and a Kids-category parental gate. See [`STORE.md`](STORE.md) for the submission kit and remaining manual steps.
 
 ## Run locally
 No build step (service worker needs http, not `file://`):

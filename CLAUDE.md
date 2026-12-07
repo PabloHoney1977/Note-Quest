@@ -53,7 +53,7 @@ A complete, playable **treble + bass clef note-reading game** with modes, reward
   (`phase`), `Results` screen (score / accuracy / best streak / sticker shelf).
 - **Rewards**: streak milestones (every 5) fire a confetti burst + popping sticker badge;
   collectible `STICKERS` persisted in `nq-stickers`. Keyframes `nq-fall/nq-badge/nq-pop` in `index.html`.
-- **Teaching, not just testing** (added 2026-12-07, Paul's request — "it's a test, not very helpful for
+- **Teaching, not just testing** (added 2026-12-07, ships in **v1.0.2**; 1.0.1 was already out, Paul's request — "it's a test, not very helpful for
   actually learning"). Three parts, all free:
   - `LearnSheet` (📖 header button; auto-opens once on first launch, flag `nq-intro`): 3 pages — lines
     with *Every Good Boy Does Fine*, spaces spelling *FACE*, then all 9 climbing the alphabet. Tap a note
