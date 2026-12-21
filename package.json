@@ -1,16 +1,20 @@
 {
   "name": "note-quest",
   "version": "1.0.2",
-  "description": "Note Garden — kids' music note-reading game (freemium iOS PWA)",
+  "description": "Note Garden \u2014 kids' music note-reading game (PWA, iOS and Android)",
   "scripts": {
     "build": "node scripts/prepare-www.mjs",
     "sync": "npm run build && npx cap sync ios",
     "assets": "npx @capacitor/assets generate --ios --assetPath assets",
-    "test": "node --test test/*.test.cjs"
+    "test": "node --test test/*.test.cjs",
+    "sync:android": "npm run build && npx cap sync android",
+    "icons:android": "node scripts/android-icon-layers.cjs && python3 scripts/android-icons.py"
   },
   "author": "Pablo Honey",
   "license": "ISC",
   "dependencies": {
+    "@capacitor/android": "8.5.3",
+    "@capacitor/app": "^8.1.3",
     "@capacitor/cli": "^8.5.3",
     "@capacitor/core": "^8.4.0",
     "@capacitor/ios": "^8.4.0",
