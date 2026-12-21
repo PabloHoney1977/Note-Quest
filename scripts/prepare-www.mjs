@@ -11,16 +11,25 @@ mkdirSync(WWW, { recursive: true });
 for (const f of ['index.html', 'app.js', 'sw.js', 'manifest.json']) cpSync(f, `${WWW}/${f}`);
 for (const d of ['icons', 'vendor']) if (existsSync(d)) cpSync(d, `${WWW}/${d}`, { recursive: true });
 
-// Bundle the native-only RevenueCat bridge. RC_IOS_KEY is embedded from the env (set in Codemagic).
-const key = process.env.RC_IOS_KEY || '';
+// Bundle the native-only bridge. The RevenueCat keys are embedded from the env (set in Codemagic's
+// "revenuecat" group): RC_IOS_KEY (`appl_…`) and RC_ANDROID_KEY (`goog_…`). NATIVE_PLATFORM says which
+// app this build is for; the iOS workflow doesn't set it, so it defaults to ios.
+const platform = process.env.NATIVE_PLATFORM || 'ios';
+const keys = { ios: process.env.RC_IOS_KEY || '', android: process.env.RC_ANDROID_KEY || '' };
+if (!(platform in keys)) { console.error(`NATIVE_PLATFORM must be ios or android, not "${platform}".`); process.exit(1); }
+const keyVar = platform === 'android' ? 'RC_ANDROID_KEY' : 'RC_IOS_KEY';
+const key = keys[platform];
+const want = platform === 'android' ? 'goog_' : 'appl_';
 // A CI (release) build without the key would ship an app whose purchases can't work — fail loudly.
-if (!key && process.env.CI) { console.error('RC_IOS_KEY is not set — refusing to build a release without IAP.'); process.exit(1); }
+if (!key && process.env.CI) { console.error(`${keyVar} is not set — refusing to build the ${platform} app without in-app purchases.`); process.exit(1); }
+// The other store's key in the wrong slot also means no purchases, so catch the mix-up here.
+if (key && !key.startsWith(want)) { console.error(`${keyVar} should start with "${want}" — is it the other store's key?`); process.exit(1); }
 await build({
   entryPoints: ['native/rc-bridge.mjs'],
   bundle: true,
   format: 'iife',
   outfile: `${WWW}/native.js`,
-  define: { RC_IOS_KEY: JSON.stringify(key) },
+  define: { RC_IOS_KEY: JSON.stringify(keys.ios), RC_ANDROID_KEY: JSON.stringify(keys.android) },
   logLevel: 'warning',
 });
 
@@ -32,4 +41,4 @@ if (!html.includes('native.js')) {
   writeFileSync(idx, html);
 }
 
-console.log('www/ ready' + (key ? ' (RevenueCat key embedded)' : ' — no RC_IOS_KEY set; store purchases will no-op'));
+console.log(`www/ ready for ${platform}` + (key ? ' (RevenueCat key embedded)' : ` — no ${keyVar} set; store purchases will no-op`));

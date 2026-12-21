@@ -7,6 +7,8 @@ const e = React.createElement;
 const PRICE = '$4.99'; // Set 2026-10-24 (Note Rush, the leader, is $8.99 paid up front — see CLAUDE.md
                        // → Pricing). Fallback label only: on native the store's localized price wins.
 const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+// The Android app (Google Play). Used for the back button and to keep Apple-only rules off Android.
+const IS_ANDROID = IS_NATIVE && !!(window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'android');
 
 /* Dev unlock — opt-in via ?dev=1, then sticky in localStorage ('nq-dev').
  * This repo is PUBLIC with GitHub Pages on, so the web build must fail closed: without this flag a
@@ -190,6 +192,7 @@ const IAP = {
    * CI sets to a plain integer, so "1.0" can only mean a test install. */
   _paidDownload(ci){
     try {
+      if (IS_ANDROID) return false;   // the paid download only ever happened on the App Store
       if (ci && String(ci.originalApplicationVersion || '') === '1.0') return false;
       const d = ci && ci.originalPurchaseDate ? Date.parse(ci.originalPurchaseDate) : NaN;
       return Number.isFinite(d) && d < Date.parse(this.PAID_UNTIL);
@@ -358,6 +361,7 @@ function LessonStaff({ clef, steps, active, onTap }){
 /* "Learn the notes" — a 3-page lesson: lines (Every Good Boy Does Fine), spaces (FACE), then both
  * together climbing the alphabet. Shown once on first launch (nq-intro) and from the 📖 button. */
 function LearnSheet({ clefs, startClef, onClose }){
+  useBackClose(onClose);
   const [clef, setClef] = React.useState(startClef);
   const [page, setPage] = React.useState(0);
   const [act, setAct]   = React.useState(-1);
@@ -407,12 +411,42 @@ function LearnSheet({ clefs, startClef, onClose }){
     ));
 }
 
+/* ── Android back button ──
+ * Android phones have a back button (or a back swipe). Without this, pressing it in the middle of a
+ * sheet would close the whole app. Each sheet or popup registers how to close itself while it is
+ * open; back closes the newest one, and with nothing open the app goes to the background the way
+ * Android apps normally do. The listener comes from @capacitor/app, handed over by native/rc-bridge.mjs. */
+const backStack = [];
+
+/* Bottom sheets sit on the screen's bottom edge. Android 15 draws apps under the gesture bar / nav
+ * buttons, and Capacitor reports that strip as --safe-area-inset-bottom (iOS never sets it, so the
+ * iPhone layout is unchanged). */
+const sheetBottom = px => `calc(${px}px + var(--safe-area-inset-bottom, 0px))`;
+function useBackClose(close){
+  const ref = React.useRef(close); ref.current = close;
+  React.useEffect(() => {
+    const f = () => ref.current && ref.current();
+    backStack.push(f);
+    return () => { const i = backStack.lastIndexOf(f); if (i >= 0) backStack.splice(i, 1); };
+  }, []);
+}
+function onBackButton(capApp){
+  if (backStack.length) backStack[backStack.length - 1]();
+  else if (capApp.minimizeApp) capApp.minimizeApp();
+  else if (capApp.exitApp) capApp.exitApp();
+}
+if (IS_ANDROID){
+  const capApp = window.CapApp || (window.Capacitor.Plugins && window.Capacitor.Plugins.App);
+  try { if (capApp) capApp.addListener('backButton', () => onBackButton(capApp)); } catch(_){}
+}
+
 /* ── Parental gate ──
  * Apple Kids-category rule (1.3): purchases and links out of the app need an adult check.
  * A spelled-out multiplication question, typed on a keypad — readable for grown-ups,
  * not guessable by tapping around. */
 const NUM_WORDS = ['zero','one','two','three','four','five','six','seven','eight','nine'];
 function ParentalGate({ onPass, onCancel }){
+  useBackClose(onCancel);
   const [q] = React.useState(() => { const a = 3 + ((Math.random()*7)|0), b = 3 + ((Math.random()*7)|0); return { a, b }; });
   const [val, setVal] = React.useState('');
   const [bad, setBad] = React.useState(false);
@@ -438,10 +472,11 @@ function ParentalGate({ onPass, onCancel }){
 /* ── Upgrade sheet (RevenueCat purchase + restore, behind the parental gate) ── */
 function UpgradeSheet({ onClose }){
   const [busy, setBusy] = React.useState('');   // '' | 'buy' | 'restore'
+  useBackClose(() => busy || onClose());          // never close mid-purchase
   const [msg, setMsg]   = React.useState('');
   const [gate, setGate] = React.useState(null); // pending action awaiting the grown-up check
   const price = IS_NATIVE ? IAP.price : PRICE;  // native shows the store's localized price only
-  // No store on the public web build (see IS_DEV) — show the App Store pitch instead of a dead button.
+  // No store on the public web build (see IS_DEV) — point to the apps instead of showing a dead button.
   const canBuy = IS_NATIVE || IS_DEV;
   const run = async (kind, fn, failMsg) => {
     if (busy) return;
@@ -452,15 +487,15 @@ function UpgradeSheet({ onClose }){
     else if (!(r && r.cancelled)) setMsg(failMsg);
   };
   return e('div',{ onClick:()=> busy || onClose(), style:{ position:'fixed', inset:0, background:'rgba(20,10,40,.55)', display:'flex', alignItems:'flex-end', zIndex:50 } },
-    e('div',{ onClick:ev=>ev.stopPropagation(), style:{ width:'100%', maxWidth:560, margin:'0 auto', background:'var(--bg2)', borderRadius:'20px 20px 0 0', padding:'22px 20px 30px', border:'1px solid var(--border)' } },
+    e('div',{ onClick:ev=>ev.stopPropagation(), style:{ width:'100%', maxWidth:560, margin:'0 auto', background:'var(--bg2)', borderRadius:'20px 20px 0 0', padding:'22px 20px 30px', paddingBottom:sheetBottom(30), border:'1px solid var(--border)' } },
       e('div',{style:{width:42,height:5,borderRadius:3,background:'var(--border)',margin:'0 auto 16px'}}),
       e('div',{style:{fontSize:'1.25rem',fontWeight:800,marginBottom:6}},'Unlock Pro 🎉'),
       e('div',{style:{fontSize:'.95rem',color:'var(--hint)',marginBottom:18,lineHeight:1.5}},
         'Pro adds the bass clef, harder notes (ledger lines & middle C), game modes (Timed & Lives), and sharps & flats. One price, forever — no subscription.'),
       msg ? e('div',{style:{fontSize:'.85rem',color:'var(--bad)',marginBottom:12,fontWeight:600}}, msg) : null,
       !canBuy ? e('div',{style:{padding:'14px 16px',borderRadius:14,background:'var(--bg)',border:'1px solid var(--border)',fontSize:'.9rem',lineHeight:1.5,color:'var(--hint)'}},
-        e('b',{style:{color:'var(--txt)'}},'Coming to the App Store.'),
-        ' Note Garden Pro is a one-time purchase in the iOS app — it can’t be bought from the web version.') : null,
+        e('b',{style:{color:'var(--txt)'}},'Get it in the app.'),
+        ' Note Garden Pro is a one-time purchase in the iPhone, iPad and Android app — it can’t be bought from the web version.') : null,
       canBuy ? e('button',{ onClick:()=>setGate(()=>()=>run('buy', ()=>IAP.purchase(), 'Purchase didn’t complete. Please try again.')), disabled:!!busy,
         style:{ width:'100%', padding:16, borderRadius:14, cursor:busy?'default':'pointer', opacity:busy&&busy!=='buy'?.6:1, fontWeight:800, fontSize:'1.05rem', background:'var(--accent)', border:'none', color:'#fff' } },
         busy==='buy' ? 'Unlocking…' : 'Unlock Pro' + (price ? ' — ' + price : '')) : null,
@@ -612,6 +647,9 @@ function PlayableInstrument({ cfg, size }){
 
 /* Full-screen modal: a per-stage customization choice, or the completion celebration. */
 function WorkshopModal({ ws, build, onChoose, onClose }){
+  // A build choice has to be made (there is no close button), so back does nothing there rather
+  // than quitting the app; the "You built it!" card closes like any other.
+  useBackClose(() => { if (ws.mode === 'done') onClose(); });
   const overlay = { position:'fixed', inset:0, background:'rgba(20,10,40,.6)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:60, padding:20 };
   const card = { width:'100%', maxWidth:430, background:'var(--bg2)', borderRadius:20, padding:'22px 20px', border:'1px solid var(--border)', textAlign:'center', maxHeight:'90vh', overflowY:'auto' };
   if (ws.mode==='done'){
@@ -638,10 +676,11 @@ function WorkshopModal({ ws, build, onChoose, onClose }){
 
 /* Bottom sheet (header hammer) — current build progress + finished-instrument shelf. */
 function WorkshopSheet({ build, shelf, onClose }){
+  useBackClose(onClose);
   const stage = build.step < BUILD_STAGES.length ? BUILD_STAGES[build.step] : null;
   const started = build.cfg && build.cfg.instrument;
   return e('div',{ onClick:onClose, style:{ position:'fixed', inset:0, background:'rgba(20,10,40,.55)', display:'flex', alignItems:'flex-end', zIndex:55 } },
-    e('div',{ onClick:ev=>ev.stopPropagation(), style:{ width:'100%', maxWidth:560, margin:'0 auto', background:'var(--bg2)', borderRadius:'20px 20px 0 0', padding:'20px 20px 28px', border:'1px solid var(--border)', maxHeight:'82vh', overflowY:'auto' } },
+    e('div',{ onClick:ev=>ev.stopPropagation(), style:{ width:'100%', maxWidth:560, margin:'0 auto', background:'var(--bg2)', borderRadius:'20px 20px 0 0', padding:'20px 20px 28px', paddingBottom:sheetBottom(28), border:'1px solid var(--border)', maxHeight:'82vh', overflowY:'auto' } },
       e('div',{style:{width:42,height:5,borderRadius:3,background:'var(--border)',margin:'0 auto 14px'}}),
       e('div',{style:{fontSize:'1.15rem',fontWeight:900,marginBottom:12}},'Instrument Workshop 🔨'),
       started

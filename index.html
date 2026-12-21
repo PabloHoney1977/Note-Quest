@@ -35,7 +35,12 @@
        there IS slack and never clips when the content is taller than the viewport (which
        align-items:center would). */
     body{min-height:100dvh; display:flex;}
-    #root{max-width:560px; width:100%; margin:auto; padding:16px 16px env(safe-area-inset-bottom);}
+    #root{max-width:560px; width:100%; margin:auto; padding:16px 16px env(safe-area-inset-bottom);
+      /* Android 15 draws the app under the status bar and nav bar. Capacitor reports those strips as
+         --safe-area-inset-* (env() reads 0 there). iOS never sets these variables, so on iPhone this
+         is exactly the line above. */
+      padding-top:calc(16px + var(--safe-area-inset-top, 0px));
+      padding-bottom:max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px));}
     .nq-staff{max-width:320px;}
     /* iPad and other large screens: scale the whole thing up rather than stranding it in a narrow
        column. Type is rem-based, so raising the root size carries most of the layout with it. */
