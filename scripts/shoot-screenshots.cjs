@@ -2,9 +2,13 @@
  *
  *   npm i -D playwright-core      (deliberately NOT a package.json dep: it would slow every CI
  *                                  install, and this only ever runs by hand before a submission)
- *   node scripts/shoot-screenshots.cjs
+ *   node scripts/shoot-screenshots.cjs              App Store set
+ *   STORE=play node scripts/shoot-screenshots.cjs   Google Play set (phone + 7" and 10" tablets)
  *
- * Output: C:/Users/<you>/Downloads/NoteGarden-AppStore-Screenshots/{iPhone-6.9,iPad-13}/
+ * Output: C:/Users/<you>/Downloads/NoteGarden-AppStore-Screenshots/<device>/
+ *     or  C:/Users/<you>/Downloads/NoteGarden-GooglePlay-Screenshots/<device>/
+ * Overrides: OUT=<folder>, PW_MODULE=<path to playwright or playwright-core>,
+ *            PW_BROWSER=<browser executable> (defaults to the installed Edge on Windows).
  *
  * How it works: serve the repo over a real origin (so localStorage behaves), drive the installed
  * Edge via playwright-core, and clip to the exact CSS canvas — deviceScaleFactor multiplies that up
@@ -19,23 +23,34 @@
  *    staff SVG (cy = 96 - step*7, see yForStep) plus the clef glyph, then walked to a letter exactly
  *    the way buildSteps does in app.js.
  */
-const { chromium } = require('playwright-core');
+const { chromium } = require(process.env.PW_MODULE || 'playwright-core');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 
 const ROOT = path.resolve(__dirname, '..');
-const OUT = path.join(os.homedir(), 'Downloads', 'NoteGarden-AppStore-Screenshots');
-const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const PLAY = process.env.STORE === 'play';
+const OUT = process.env.OUT ||
+  path.join(os.homedir(), 'Downloads', PLAY ? 'NoteGarden-GooglePlay-Screenshots' : 'NoteGarden-AppStore-Screenshots');
+const EDGE = process.env.PW_BROWSER || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 
 // App Store Connect's upload page is organised by DEVICE TYPE, not inch size. These three names
 // match the slots it shows; Apple Watch is skipped (not a target).
-const DEVICES = [
+const APPLE_DEVICES = [
   { name: 'iPhone-6.3-medium', w: 402, h: 874, dsf: 3 },   // → 1206 × 2622  "iPhone with Dynamic Island (medium display)"
   { name: 'iPhone-Duo', w: 669, h: 951, dsf: 3 },          // → 2007 × 2853  "iPhone Duo" (optional slot)
   { name: 'iPad-13', w: 1032, h: 1376, dsf: 2 },           // → 2064 × 2752  required — the app declares iPad support
 ];
+// Google Play: sides 320–3840 px, long side at most twice the short one, and at least 1080 px for
+// the phone shots to be eligible for Play's featured placements.
+const PLAY_DEVICES = [
+  { name: 'Phone', w: 360, h: 720, dsf: 3 },               // → 1080 × 2160  phone screenshots (2–8)
+  // Tablet shots are optional on Play. At 600–800px wide the 560px game column leaves half the
+  // picture empty, so they are left out; add e.g. { name:'Tablet-10in', w:800, h:1280, dsf:2 } if
+  // Play ever insists.
+];
+const DEVICES = PLAY ? PLAY_DEVICES : APPLE_DEVICES;
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json',
   '.png': 'image/png', '.svg': 'image/svg+xml', '.css': 'text/css' };
@@ -191,6 +206,7 @@ const ORDER = ['gameplay', 'streak', 'workshop', 'bassclef', 'results', 'paywall
       const state = {
         ...STATE[shot],
         'nq-theme': 'light',               // the app opens light; the store page should match
+        'nq-intro': '1',                   // skip the first-launch "Learn the notes" sheet (v1.0.2)
         'nq-stickers': JSON.stringify([5, 10, 15]),
         'nq-shelf': JSON.stringify(SHELF),
         'nq-build': JSON.stringify(shot === 'workshop'

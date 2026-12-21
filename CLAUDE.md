@@ -36,8 +36,42 @@ The "teacher outreach kit" on the roadmap is therefore a priority, not an aftert
 ## Stack
 Single-file React 18 PWA. React 18.2.0 UMD vendored in `vendor/` (no CDN — works offline/native), no bundler. Everything inline in `app.js`
 (`e()` = `React.createElement`). Two `:root` theme blocks in `index.html` (light default —
-kid-friendly — + `[data-theme="dark"]`). Capacitor iOS + Codemagic wired (native RevenueCat
+kid-friendly — + `[data-theme="dark"]`). Capacitor iOS **and Android** + Codemagic wired (native
 bridge bundled via esbuild; web app stays build-free — see the Capacitor scaffold below).
+
+## Android (Google Play) — built 2026-12-21, not yet compiled or uploaded
+Paul's request ("it's already live on iPhone and should be just about ready for android"). It wasn't
+quite: there was no Android project at all. Now on `dev`:
+- **`android/` IS committed** (unlike `ios/`, which CI generates): `build.gradle` signs from
+  Codemagic's `CM_KEYSTORE_*`, versionCode = `BUILD_NUMBER`, versionName = package.json `version`.
+  The manifest **strips `com.google.android.gms.permission.AD_ID`** — Google Play **Families**
+  policy (Google's Kids category); never let a library add it back.
+- `@capacitor/android` pinned **8.5.3** (= core), plus `@capacitor/app` (back button).
+- **RevenueCat key per platform:** `native/rc-bridge.mjs` picks `RC_IOS_KEY` (`appl_`) or
+  `RC_ANDROID_KEY` (`goog_`) by `Capacitor.getPlatform()`; `scripts/prepare-www.mjs` reads
+  `NATIVE_PLATFORM` (default `ios`, so the iOS workflow is untouched) and in CI refuses a missing or
+  wrong-store key.
+- **Back button:** `useBackClose(close)` registers each sheet/popup on `backStack`; back closes the
+  newest (the parental gate before the sheet under it), never mid-purchase, never skips a Workshop
+  choice; with nothing open it calls `minimizeApp`. Any NEW sheet must call `useBackClose`
+  (a test checks the five that exist).
+- **Android 15 edge-to-edge:** `#root` and bottom sheets add Capacitor's `--safe-area-inset-*`
+  vars, which iOS never sets — the iPhone layout is unchanged.
+- `IAP._paidDownload` returns false on Android (the paid v1.0 download was App Store only).
+- Icons: `scripts/android-icon-layers.cjs` + `scripts/android-icons.py` (`npm run icons:android`)
+  draw a real adaptive icon from `assets/icon.svg`. Don't use `@capacitor/assets` for Android —
+  it insets the layers a second time and the character comes out tiny.
+- Codemagic workflow **`android-release`** ("Note Garden Android"): keystore ref
+  `note_garden_upload_keystore`, group `revenuecat`, java 21, manual start; first `.aab` is uploaded
+  to Play Console by hand. Play listing copy + pictures: `play-store/` (`STORE=play node
+  scripts/shoot-screenshots.cjs`, `node scripts/play-graphics.cjs`).
+- Control panel fact sheet: `highland-app-ops/apps/note-garden.yml` ($4.99, RevenueCat project
+  "Note Quest", secret `REVENUECAT_KEY_NOTE_GARDEN` — not yet added).
+- **Paul's remaining steps are STORE.md → "Android (Google Play)"** (create Play app, upload key,
+  RevenueCat Play app + `goog_` key, build, first upload, app-content forms, test, production).
+- Also changed for everyone: the header uses tighter gaps and never wraps "Note Garden" (it wrapped
+  at 360px, the commonest Android width, and on a 375px iPhone SE); the web paywall says Pro is in
+  "the iPhone, iPad and Android app"; sw cache `nq-v10`.
 
 ## What's Built (current `app.js`)
 A complete, playable **treble + bass clef note-reading game** with modes, rewards, and IAP:
@@ -145,7 +179,7 @@ exploring *after* v1 ships, not a launch blocker.
      `error` or 5s) that offers Reload, and the `ReactDOM` mount is in try/catch. Guarded by a
      `__nqMounted` flag so a later error can't wipe a running app.
    - `test/shipping.test.cjs` guards both; **verified they actually fail when each bug is put back.**
-9. **Test suite: `npm test` → 57 tests** (`test/theory.test.cjs` + `test/shipping.test.cjs`), wired
+9. **Test suite: `npm test` → 70 tests** (`theory`, `shipping`, `android` in `test/`), wired
    into `codemagic.yaml` before the build. The whole staff/pitch map is asserted on both clefs.
 10. **Teacher outreach kit** (printable + studio-license concept) — the growth lever, still to do.
 11. ✅ **Two launch decisions settled 2026-10-24 (user's call):**

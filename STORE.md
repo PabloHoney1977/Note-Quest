@@ -144,6 +144,73 @@ not structural. Still worth doing if not already: enroll in the **Apple Small Bu
    two stay in sync. **Register it in the Apple Developer portal, then in App Store Connect** create
    the app and the non-consumable IAP `note_quest_pro_unlock` — and submit the IAP *with* the first app version,
    not separately (Archtone's lesson: otherwise the app can be approved with a dead paywall).
+## Android (Google Play) — built 2026-12-21, waiting on the steps below
+The code side is done (on `dev`): the `android/` project, release signing, icons, the Google Play
+RevenueCat key, the back button, Android 15 screen edges, the Codemagic **Note Garden Android**
+workflow and `test/android.test.cjs`. The Play listing text and pictures are in `play-store/`.
+It has **not been compiled yet** (the cloud session can't download Google's build tools), so the
+first Codemagic build is the first real compile.
+
+Same rules as on iPhone, because Google has its own version of the Kids category (**Families**):
+no ads, no analytics, no advertising ID (the manifest strips it), purchases and links behind the
+grown-ups question. Pro is **$4.99**, same product id `note_quest_pro_unlock`.
+
+**Paul's steps, in order** (the Google Play account is Highland Music LLC's, same as Archtone's):
+
+1. **Create the app in Play Console** — play.google.com/console → **Create app**.
+   App name `Note Garden: Read Music Notes` · Default language English (United States) ·
+   **App** · **Free** · tick the declarations → **Create app**. (Free can't be changed to paid later;
+   that's fine, Pro is an in-app purchase.)
+2. **Make an upload key** (once, on the Windows PC). Open **Command Prompt** and paste:
+   `"C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore "%USERPROFILE%\Documents\note-garden-upload.jks" -alias upload -keyalg RSA -keysize 2048 -validity 10000`
+   It asks for a password (twice) and your name/organisation — answer Highland Music LLC, La Crosse,
+   WI, US. Press Enter to use the same password for the key. **Put the .jks file and the password in
+   the password manager.** (Google re-signs the app with its own key, so a lost upload key can be
+   reset by Google — but it's a slow support request.)
+3. **Give the key to Codemagic** — codemagic.io → **Teams → (your team) → Code signing identities →
+   Android keystores → Add keystore**. Upload the .jks, enter the password twice, alias `upload`,
+   and reference name exactly **`note_garden_upload_keystore`**.
+4. **RevenueCat: add the Play Store app** — app.revenuecat.com → project **Note Quest** →
+   **Apps & providers → + New → Google Play Store**. Package `com.pablohoney.notequest`. For the
+   service-account credentials, upload the same Google JSON file Archtone's Play app uses. Save, then
+   open **API keys** and copy the **public Play Store key** (it starts `goog_`).
+5. **Put that key in Codemagic** — Note Garden app → **Environment variables** → group
+   **`revenuecat`** (where `RC_IOS_KEY` already is) → add `RC_ANDROID_KEY` = the `goog_…` key,
+   tick **Secure**. (The build refuses to run without it, or with the `appl_` key by mistake.)
+6. **Run the build** — Codemagic → Note Garden → **Start new build** → branch **dev** (or `main`
+   once it's landed) → workflow **Note Garden Android**. When it's green, download the `.aab` from
+   **Artifacts**.
+7. **First upload, by hand** — Play Console → Note Garden → **Test and release → Testing → Internal
+   testing → Create new release**. Accept **Play App Signing** if asked, drag in the `.aab`,
+   **Next → Save and publish**. Under **Testers**, add yourself. (Google's API can't see the app until
+   this first upload, which is why it's manual.)
+8. **Tell Claude.** The control panel then creates the **$4.99 Note Garden Pro** product on Google Play
+   and connects it in RevenueCat (entitlement `pro`, the Lifetime package). It needs one more GitHub
+   secret on `highland-app-ops`: `REVENUECAT_KEY_NOTE_GARDEN` — a RevenueCat **secret** key (v2, read
+   & write) from project Note Quest → API keys, made the same way as the Highland Ear one.
+9. **App content forms** — Play Console → **Policy and programs → App content**:
+   - Privacy policy: `https://highlandmusicapps.com/privacy.html`
+   - App access: all functionality available without special access · Ads: **No ads**
+   - Content rating: fill in the questionnaire (category **Game** — answer No throughout) → Everyone / PEGI 3
+   - **Target audience: ages 6–8** (the same band as on the App Store; add 9–12 if you want older
+     piano students too — both mean the Families rules apply, which they already meet)
+   - Data safety: no data shared; the only thing collected is **Financial info → Purchase history**,
+     for app functionality, through RevenueCat, encrypted in transit. Check RevenueCat's own "Google
+     Play Data safety" guide for anything they've added since.
+   - Government, financial, health, news: No.
+10. **Store listing** — paste from `play-store/README.md` and upload the pictures in `play-store/`.
+11. **Test on an Android phone** — open the internal-testing link from step 7 on the phone. Check:
+    the icon, sound, Pro purchase (a licence tester pays nothing — the Archtone tester list works),
+    **the back button** (closes the grown-ups question, then the sheet, then leaves the app), and
+    that nothing hides under the status bar or the bottom bar.
+12. **Production** — Test and release → **Production → Create new release → Add from library**
+    (the tested build) → countries → **Send for review**. Apps for children get a stricter review,
+    so allow several days. Google also considers Families apps for the **Teacher Approved** badge
+    automatically — that badge is exactly what the teacher channel needs.
+
+Account-wide deadline, unrelated to this app but blocking all of them: **declare trader status in
+Play Console by Feb 1, 2027** (see Archtone's notes).
+
 ## v1.0.2 — "teach, not just test", manual steps
 ✅ v1.0.1 is **Ready for Distribution** (confirmed 2026-12-07), so this ships as 1.0.2 (`package.json`
 is already bumped; CI stamps it from there). What's in it: the "Learn the notes" lesson (Every Good

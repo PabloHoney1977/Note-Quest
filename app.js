@@ -896,8 +896,10 @@ function App(){
   };
 
   return e(React.Fragment, null,
-    e('header',{style:{display:'flex',alignItems:'center',gap:10,padding:'16px 0 10px'}},
-      e('div',{style:{fontSize:'1.25rem',fontWeight:900,letterSpacing:'-.01em'}},'Note Garden'),
+    // One row down to 360px wide, the most common Android phone width (it used to wrap "Note Garden"
+    // onto two lines there, and on a 375px iPhone SE): tight gaps, and the name never breaks.
+    e('header',{style:{display:'flex',alignItems:'center',gap:6,padding:'16px 0 10px'}},
+      e('div',{style:{fontSize:'clamp(1.05rem, 5.4vw, 1.25rem)',fontWeight:900,letterSpacing:'-.01em',whiteSpace:'nowrap'}},'Note Garden'),
       e('div',{style:{flex:1}}),
       isPro
         ? e('div',{ style:{ padding:'5px 10px', borderRadius:20, fontSize:'.72rem', fontWeight:800,
@@ -906,11 +908,11 @@ function App(){
             style:{ padding:'5px 10px', borderRadius:20, cursor:'pointer', fontSize:'.72rem', fontWeight:800,
               border:'1px solid var(--accent)', background:'transparent', color:'var(--accent)' } }, 'Unlock ✦'),
       e('button',{ onClick:()=>setLearn(true), title:'Learn the notes',
-        style:{ padding:'5px 9px', borderRadius:20, cursor:'pointer', fontSize:'.85rem', border:'1px solid var(--border)', background:'transparent', color:'var(--txt)' } }, '📖'),
+        style:{ padding:'5px 7px', borderRadius:20, cursor:'pointer', fontSize:'.85rem', border:'1px solid var(--border)', background:'transparent', color:'var(--txt)' } }, '📖'),
       e('button',{ onClick:()=>{ setWsOpen(true); track('workshop.opened'); }, title:'Instrument Workshop',
-        style:{ padding:'5px 9px', borderRadius:20, cursor:'pointer', fontSize:'.85rem', border:'1px solid var(--border)', background:'transparent', color:'var(--txt)' } }, '🔨'),
+        style:{ padding:'5px 7px', borderRadius:20, cursor:'pointer', fontSize:'.85rem', border:'1px solid var(--border)', background:'transparent', color:'var(--txt)' } }, '🔨'),
       e('button',{ onClick:()=>setTheme(theme==='light'?'dark':'light'),
-        style:{ padding:'5px 9px', borderRadius:20, cursor:'pointer', fontSize:'.85rem', border:'1px solid var(--border)', background:'transparent', color:'var(--txt)' } },
+        style:{ padding:'5px 7px', borderRadius:20, cursor:'pointer', fontSize:'.85rem', border:'1px solid var(--border)', background:'transparent', color:'var(--txt)' } },
         theme==='light'?'☾':'☀')
     ),
 
