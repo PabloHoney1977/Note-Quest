@@ -1,4 +1,4 @@
-# Codemagic CI/CD — Note Garden iOS (Capacitor).
+# Codemagic CI/CD — Note Garden for iOS (`ios-release`) and Android (`android-release`, at the bottom).
 #
 # This config is ported from Archtone / Jazz Guitar Lab's WORKING pipeline rather than written from
 # scratch — every oddity below is a failure that app already paid for. Do not "simplify" it:
@@ -165,3 +165,73 @@ workflows:
         issuer_id: $APP_STORE_CONNECT_ISSUER_ID
         submit_to_testflight: true
         submit_to_app_store: false   # keep false — submit from App Store Connect by hand
+
+  # ── Android (Google Play) ──────────────────────────────────────────────────────────────────────
+  # Ported from Archtone's working `android-google-play` workflow. Unlike iOS, the android/ project
+  # IS committed (signing, version numbers, icons and the Families permission rule live in it).
+  #
+  # One-time setup in the Codemagic UI (STORE.md → "Android" has the click-by-click version):
+  #   • Code signing identities → Android keystores → upload Note Garden's upload keystore (.jks) with
+  #     the reference name below. Codemagic then sets CM_KEYSTORE_PATH / CM_KEYSTORE_PASSWORD /
+  #     CM_KEY_ALIAS / CM_KEY_PASSWORD, which android/app/build.gradle reads.
+  #     With Play App Signing (on by default) this is only an UPLOAD key: Google can reset it if it
+  #     is lost. Keep it and its passwords in the password manager anyway.
+  #   • Variable group "revenuecat": add RC_ANDROID_KEY = Note Garden's *public* Google Play SDK key
+  #     from RevenueCat (`goog_…`), next to the existing RC_IOS_KEY.
+  #
+  # Manual start only, like iOS. The FIRST .aab must be uploaded to Play Console by hand (Google's
+  # API can't see an app before that): download it from this build's artifacts.
+  android-release:
+    name: Note Garden Android
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      android_signing:
+        - note_garden_upload_keystore
+      groups:
+        - revenuecat             # RC_ANDROID_KEY — embedded into www/native.js by npm run build
+      vars:
+        NATIVE_PLATFORM: android # tells npm run build to embed (and require) the Google Play key
+      node: v22
+      java: 21                   # Capacitor 8 compiles to Java 21
+    scripts:
+      - name: Install npm dependencies
+        script: npm ci
+
+      - name: Run tests (staff/pitch mapping, freemium gate, shipping guards)
+        script: npm test
+
+      - name: Build web bundle (www/) + native bridge
+        script: npm run build            # fails without RC_ANDROID_KEY, or with an iOS key in its place
+
+      - name: Capacitor sync (copies www/ into the Android project)
+        script: npx cap sync android
+
+      - name: Build signed release bundle (.aab)
+        script: |
+          set -e
+          # An unsigned bundle can't be uploaded to Play, so stop here with a clear reason.
+          if [ -z "$CM_KEYSTORE_PATH" ]; then
+            echo "No signing keystore. Upload it in Codemagic as note_garden_upload_keystore (see the header)."
+            exit 1
+          fi
+          cd android
+          chmod +x gradlew   # a commit from Windows loses the executable bit
+          # versionCode = Codemagic's BUILD_NUMBER, versionName = package.json version (build.gradle).
+          ./gradlew bundleRelease
+          ls -l app/build/outputs/bundle/release/
+
+    artifacts:
+      - android/app/build/outputs/**/*.aab
+      - android/app/build/outputs/**/mapping.txt
+
+    # After the first .aab has been uploaded by hand, later builds can publish themselves to the
+    # Internal testing track as a draft. That needs the Google Play service-account JSON in a
+    # Codemagic variable group "google_play_credentials" (Secure var GCLOUD_SERVICE_ACCOUNT_CREDENTIALS),
+    # added under environment.groups above, and then:
+    #
+    # publishing:
+    #   google_play:
+    #     credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+    #     track: internal
+    #     submit_as_draft: true

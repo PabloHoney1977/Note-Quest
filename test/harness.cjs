@@ -12,9 +12,11 @@ const EXPORTS = [
   'midiOf', 'buildSteps', 'CLEFS', 'hintFor', 'buildPool', 'MODES', 'STICKERS',
   'LETTERS', 'ACCIDENTALS', 'accSym', 'noteName', 'canSharp', 'canFlat', 'PRICE', 'SITE',
   'IAP',   // identifiers only — the store calls are never exercised here
+  'IS_NATIVE', 'IS_ANDROID', 'backStack', 'onBackButton',
 ];
 
-function load() {
+// `win` adds to the fake window, e.g. a fake Capacitor to load the app as the Android build would.
+function load(win = {}) {
   const src = readFileSync(join(__dirname, '..', 'app.js'), 'utf8');
 
   const store = new Map();
@@ -33,7 +35,7 @@ function load() {
   };
   const ReactDOM = { createRoot: () => ({ render: () => {} }) };
   const document = { getElementById: () => ({}), documentElement: { dataset: {} } };
-  const window = { localStorage, addEventListener: () => {} };
+  const window = { localStorage, addEventListener: () => {}, ...win };
 
   const body = `${src}\n;return { ${EXPORTS.join(', ')} };`;
   const fn = new Function(
