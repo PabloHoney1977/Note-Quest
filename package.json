@@ -1,7 +1,7 @@
 {
   "name": "note-quest",
-  "version": "1.0.2",
-  "description": "Note Garden \u2014 kids' music note-reading game (PWA, iOS and Android)",
+  "version": "1.1.0",
+  "description": "Note Garden — kids' music note-reading game (PWA, iOS and Android)",
   "scripts": {
     "build": "node scripts/prepare-www.mjs",
     "sync": "npm run build && npx cap sync ios",

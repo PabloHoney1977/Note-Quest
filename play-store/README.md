@@ -10,7 +10,7 @@ The pictures in this folder are made by `STORE=play node scripts/shoot-screensho
 | Short description | `Read the notes on the staff in a fun music game for kids. Treble & bass clef.` | 80 (uses 77) |
 | App icon | `play-icon-512.png` | 512 × 512 |
 | Feature graphic | `play-feature-graphic-1024x500.png` | 1024 × 500 |
-| Phone screenshots | `phone-1-gameplay.png` … `phone-5-learn-from-mistakes.png`, in that order | 1080 × 2160 |
+| Phone screenshots | `phone-1-gameplay.png` … `phone-7-bassclef.png`, in that order | 1080 × 2160 |
 | Category | **Education** · tags: Music, Educational | |
 | Contact email | support@highlandmusicapps.com | |
 | Website | https://highlandmusicapps.com | |
@@ -22,7 +22,7 @@ tablet-shaped picture half of it is empty.
 ## Full description (paste as is)
 
 ```
-Note Garden turns reading music into a game kids actually want to play.
+Note Garden teaches kids to read music, and turns the practice into a game they want to play.
 
 A note appears on the staff — tap its letter name. Get it right to build your streak, fill the confetti meter, and collect stickers. Every correct answer also helps you build your very own instrument in the Instrument Workshop: choose a guitar, violin or banjo, pick its shape, color and strings, then tap to play it!
 
@@ -31,15 +31,18 @@ IT TEACHES, NOT JUST TESTS
 • Miss a note? The game stops, shows you why, and brings that note back a little later
 
 FREE
-• Treble-clef notes on the staff
+• All the treble-clef notes on the staff, plus Middle C and D
+• Lessons, and help after every missed note
 • Endless mode with score, streak and best score
+• One Timed round every day
 • Sticker rewards and the Instrument Workshop
+• A grown-ups page with your child's progress
 
 NOTE GARDEN PRO (one-time purchase — no subscription)
 • Bass clef, and treble + bass mixed
-• Ledger-line notes, including middle C
+• Notes above and below the staff
 • Sharps & flats
-• Timed (60-second) and Lives game modes
+• Timed (60-second) and Lives games, as often as you like
 
 Made for young musicians, piano students and their teachers. No ads. No accounts. No tracking. Purchases and links out of the app are behind a grown-ups-only question.
 ```

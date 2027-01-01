@@ -155,7 +155,7 @@ test('Android back closes the newest sheet first, and only leaves the app when n
 
 test('every sheet and popup registers with the back button', () => {
   const appjs = read('app.js');
-  for (const c of ['ParentalGate', 'UpgradeSheet', 'LearnSheet', 'WorkshopModal', 'WorkshopSheet']) {
+  for (const c of ['ParentalGate', 'UpgradeSheet', 'GrownUpsSheet', 'LearnSheet', 'WorkshopModal', 'WorkshopSheet']) {
     const m = appjs.match(new RegExp(`function ${c}\\([^)]*\\)\\{([\\s\\S]{0,400})`));
     assert.ok(m, `${c} not found`);
     assert.match(m[1], /useBackClose\(/, `${c} must call useBackClose, or back quits the app from inside it`);

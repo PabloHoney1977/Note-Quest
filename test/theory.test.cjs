@@ -85,24 +85,23 @@ test('buildSteps wraps letters and bumps the octave at C', () => {
 });
 
 /* ── Freemium gate ── */
-test('the free pool is on-staff treble notes only, and never needs a ledger line', () => {
+test('free play is the treble staff plus Middle C and D, the first notes piano beginners learn', () => {
   const pool = A.buildPool(false, 'treble');
   assert.ok(pool.length > 0);
   assert.ok(pool.every(q => q.clef === 'treble'), 'free play is treble only');
-  for (const q of pool) {
-    assert.ok(!A.needsLedgerBelow(q.step) && !A.needsLedgerAbove(q.step),
-      `free step ${q.step} must sit on the staff`);
-  }
   const names = pool.map(q => { const n = A.CLEFS.treble.steps[q.step]; return n.l + n.o; });
-  assert.deepStrictEqual(names, ['E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F5']);
+  assert.deepStrictEqual(names, ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F5']);
 });
 
-test('Pro adds the ledger-line notes, including middle C', () => {
+test('Pro adds the notes above the treble staff and the whole bass clef', () => {
   const free = A.buildPool(false, 'treble');
   const pro = A.buildPool(true, 'treble');
   assert.ok(pro.length > free.length, 'Pro must offer strictly more notes');
-  assert.ok(pro.some(q => q.step === -2), 'Pro includes middle C');
-  assert.ok(!free.some(q => q.step === -2), 'free must NOT include middle C');
+  assert.ok(free.every(f => pro.some(q => q.step === f.step)), 'Pro keeps every free note');
+  for (const s of [9, 10]) {
+    assert.ok(pro.some(q => q.step === s), `Pro includes step ${s}`);
+    assert.ok(!free.some(q => q.step === s), `free must not include step ${s}`);
+  }
 });
 
 test('clef mode "both" mixes treble and bass; single modes stay pure', () => {
@@ -191,7 +190,7 @@ for (const clef of ['treble', 'bass']) {
   });
 
   test(`${clef} ledger-note hints count letter by letter from the staff and end on the note`, () => {
-    for (const s of A.CLEFS[clef].pro) {
+    for (const s of [-2, -1, 9, 10]) {
       const h = A.hintFor(clef, s);
       assert.strictEqual(h.kind, 'off');
       assert.strictEqual(h.path[h.idx], A.CLEFS[clef].steps[s].l);
@@ -213,4 +212,35 @@ test('middle C hints say so, on both clefs; other ledger notes do not', () => {
   assert.ok(A.hintFor('bass', 10).middleC);
   assert.ok(!A.hintFor('treble', 10).middleC);
   assert.ok(!A.hintFor('bass', -2).middleC);
+});
+
+/* ── Progress shown on the grown-ups page ── */
+test('a note counts as known after 4+ tries with 80% of the recent ones right', () => {
+  const play = (marks) => [...marks].reduce((s, m) => A.addResult(s, 'treble', 0, m === '1', m === '1', '2027-01-01'), A.freshStats());
+  assert.strictEqual(A.noteStatus(A.freshStats(), 'treble', 0), 'new');
+  assert.strictEqual(A.noteStatus(play('111'), 'treble', 0), 'learning', 'three tries is too few to say');
+  assert.strictEqual(A.noteStatus(play('1111'), 'treble', 0), 'known');
+  assert.strictEqual(A.noteStatus(play('1101'), 'treble', 0), 'learning');
+  // Early mistakes stop counting against a kid once they get it: only the last 10 tries matter.
+  assert.strictEqual(A.noteStatus(play('0000000' + '1111111111'), 'treble', 0), 'known');
+  assert.strictEqual(A.noteStatus(play('1111'), 'bass', 0), 'new', 'the clefs are tracked separately');
+});
+
+test('progress totals: a wrong sharp or flat is a miss, but the letter was still read', () => {
+  let s = A.addResult(A.freshStats(), 'treble', 2, false, true, '2027-01-01');
+  s = A.addResult(s, 'treble', 2, true, true, '2027-01-01');
+  s = A.addResult(s, 'treble', 2, true, true, '2027-01-02');
+  assert.deepStrictEqual([s.seen, s.right, s.days], [3, 2, 2]);
+  assert.strictEqual(s.notes['treble:2'], '111');
+});
+
+test('missing or damaged saved progress starts fresh instead of crashing', () => {
+  for (const raw of [null, '', 'nope', '5', 'null', '{"notes":3}']) {
+    assert.deepStrictEqual(A.readStats(raw), A.freshStats(), String(raw));
+  }
+});
+
+test('the free Timed round resets on the local calendar day', () => {
+  assert.strictEqual(A.dayKey(new Date(2027, 0, 5, 23, 59)), '2027-01-05');
+  assert.strictEqual(A.dayKey(new Date(2027, 0, 6, 0, 1)), '2027-01-06');
 });

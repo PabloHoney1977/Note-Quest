@@ -28,11 +28,10 @@ Single-file React 18 PWA (React vendored in `vendor/`, no bundler). All logic in
 - [x] RevenueCat IAP (`IAP` module — native + web fallback)
 - [x] App icons, Capacitor iOS project, `codemagic.yaml`
 - [ ] Pricing decision (`$4.99` placeholder in `app.js` `PRICE`)
-- [ ] **Teacher outreach kit** — the real growth lever (printable, studio-license idea)
 
 ## Freemium split
-- **Free:** treble-clef notes on the staff (E4–F5), endless mode, score & streak.
-- **Pro:** ledger-line notes (incl. middle C), bass clef, sharps/flats, extra game modes. One-time IAP.
+- **Free:** treble-clef notes C4–F5 (incl. middle C), lessons, endless mode, one Timed round a day, progress page.
+- **Pro:** bass clef, the other notes off the staff, sharps/flats, Timed & Lives any time. One-time IAP.
 
 ## Native iOS (Capacitor)
 The web app is the source of truth; Capacitor wraps it for the App Store.

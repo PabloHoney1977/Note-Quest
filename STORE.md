@@ -12,31 +12,39 @@ Everything to paste into App Store Connect, plus the remaining manual steps.
 the app shows the store's localized price automatically.
 
 **Promotional text (170):**
-Learn to read music one note at a time! Build streaks, earn stickers, and craft your own instruments as you play.
+New: a free Timed round every day, Middle C for everyone, and a grown-ups page that shows which notes your child knows and which ones need practice.
 
 **Description:**
-Note Garden turns reading music into a game kids actually want to play.
+Note Garden teaches kids to read music, and turns the practice into a game they want to play.
 
 A note appears on the staff — tap its letter name. Get it right to build your streak, fill the
 confetti meter, and collect stickers. Every correct answer also helps you build your very own
 instrument in the Instrument Workshop: choose a guitar, violin or banjo, pick its shape, color and
 strings, then tap to play it!
 
+IT TEACHES, NOT JUST TESTS
+• "Every Good Boy Does Fine" and "FACE", with notes you can tap to hear
+• Miss a note? The game stops, shows you why, and brings that note back a little later
+
 FREE
-• Treble-clef notes on the staff
+• All the treble-clef notes on the staff, plus Middle C and D
+• Lessons, and help after every missed note
 • Endless mode with score, streak and best score
+• One Timed round every day
 • Sticker rewards and the Instrument Workshop
+• A grown-ups page with your child's progress
 
 NOTE GARDEN PRO (one-time purchase — no subscription)
 • Bass clef, and treble + bass mixed
-• Ledger-line notes, including middle C
+• Notes above and below the staff
 • Sharps & flats
-• Timed (60-second) and Lives game modes
+• Timed (60-second) and Lives games, as often as you like
 
 Made for young musicians, piano students and their teachers. No ads. No accounts. No tracking.
 
 **Keywords (100):**
-note,reading,music,kids,piano,sight,treble,bass,clef,staff,flashcards,theory,lesson,teacher,game
+piano,sight,treble,bass,clef,staff,flashcards,theory,lesson,teacher,learn,sheet,notation,violin
+_(Words already in the name or subtitle are left out on purpose: Apple counts those anyway.)_
 
 **Support URL:** https://highlandmusicapps.com/support.html
 **Privacy Policy URL:** https://highlandmusicapps.com/privacy.html
@@ -52,7 +60,8 @@ Verify against RevenueCat's current App Privacy guidance before submitting.
 
 ## App Review notes (paste into "Notes")
 > Kids-category app. Purchases, Restore, and the Privacy/Support links are behind a parental gate
-> (a spelled-out multiplication question typed on a keypad). Pro is a single non-consumable
+> (a spelled-out multiplication question typed on a keypad). The "For grown-ups" page (progress, what
+> Pro adds, rating link) opens only after the same question. Pro is a single non-consumable
 > unlock ("note_quest_pro_unlock"). No login is required. The app makes no network requests except to
 > RevenueCat for the purchase.
 
@@ -148,8 +157,8 @@ not structural. Still worth doing if not already: enroll in the **Apple Small Bu
 The code side is done (on `dev`): the `android/` project, release signing, icons, the Google Play
 RevenueCat key, the back button, Android 15 screen edges, the Codemagic **Note Garden Android**
 workflow and `test/android.test.cjs`. The Play listing text and pictures are in `play-store/`.
-It has **not been compiled yet** (the cloud session can't download Google's build tools), so the
-first Codemagic build is the first real compile.
+✅ **Compiled and signed 2026-12-21** (Codemagic build 1, version 1.0.2, from `main`), so steps 2, 3
+and 5 below are done. Not checked from here: whether the Play app exists yet or that file was uploaded.
 
 Same rules as on iPhone, because Google has its own version of the Kids category (**Families**):
 no ads, no analytics, no advertising ID (the manifest strips it), purchases and links behind the
@@ -211,7 +220,26 @@ grown-ups question. Pro is **$4.99**, same product id `note_quest_pro_unlock`.
 Account-wide deadline, unrelated to this app but blocking all of them: **declare trader status in
 Play Console by Feb 1, 2027** (see Archtone's notes).
 
-## v1.0.2 — "teach, not just test", manual steps
+## v1.1.0 — in-app sales changes (2027-01-01), not yet built or submitted
+In it: Middle C and D are free, a Middle C lesson page, one free Timed round a day, the "For
+grown-ups" page (progress + what Pro adds + rating link, behind the parental gate) and a clearer
+upgrade sheet. Progress is stored on the device only, so the App Privacy answers don't change.
+
+1. **Codemagic**: build `ios-release` (TestFlight) and `android-release` (.aab) from the same commit.
+2. **Check on a phone**: a purchase from the upgrade sheet and from the grown-ups page, and that
+   "Rate or review Note Garden" opens the App Store.
+3. **App Store Connect** → Note Garden → **+** → version **1.1.0**. Paste the **Promotional text**,
+   **Description**, **Keywords** and **App Review notes** from the top of this file. What's New:
+   > New for everyone: Middle C and D, a Middle C lesson, and one free Timed round every day.
+   > New for grown-ups: see which notes your child knows and which ones need practice.
+4. **Screenshots**: replace the old set with `app-store/` (8 per device, in number order). The old
+   sixth one is the paywall, which shouldn't be on the store page.
+5. **In-app purchase description** (optional, reviewed by Apple): it says "middle C", which is now free
+   on the treble staff. Suggested: `Bass clef, more notes, sharps and game modes` (44/45). Same change in
+   `highland-app-ops/apps/note-garden.yml`.
+6. Pick the build → **Add for Review** → **Submit for Review**.
+
+## v1.0.2 — "teach, not just test", manual steps ✅ live since 2026-12-08
 ✅ v1.0.1 is **Ready for Distribution** (confirmed 2026-12-07), so this ships as 1.0.2 (`package.json`
 is already bumped; CI stamps it from there). What's in it: the "Learn the notes" lesson (Every Good
 Boy Does Fine / FACE, auto-shown once), the miss review (shows the note, its line/space and the memory
@@ -493,33 +521,22 @@ placeholder), the app **boots with the device in airplane mode** (it must — Re
 there are no network calls), the parental gate appears before purchase and before the Privacy/Support
 links, and the staff renders correctly on **iPad** as well as iPhone.
 
-### Step 8 — Screenshots ✅ DONE (re-rendered 2026-11-01 for Apple's device-type slots)
-**18 PNGs, all at Apple's exact required sizes**, under
-`C:\Users\pehre\Downloads\NoteGarden-AppStore-Screenshots\`:
+### Step 8 — Screenshots ✅ re-rendered 2027-01-01 for v1.1.0
+**8 per device, at Apple's exact sizes**, in this repo's `app-store/` folder:
 
 | Upload slot in App Store Connect | Folder | Size |
 |---|---|---|
-| iPhone with Dynamic Island (medium display) | `iPhone-6.3-medium\` | 1206 × 2622 |
-| iPhone Duo *(optional slot)* | `iPhone-Duo\` | 2007 × 2853 |
-| iPad 13" display *(required — iPad support is declared)* | `iPad-13\` | 2064 × 2752 |
+| iPhone with Dynamic Island (medium display) | `iPhone-6.3-medium/` | 1206 × 2622 |
+| iPhone Duo *(optional slot)* | `iPhone-Duo/` | 2007 × 2853 |
+| iPad 13" display *(required — iPad support is declared)* | `iPad-13/` | 2064 × 2752 |
 
 Apple Watch is not a target — skip that slot. ⚠️ App Store Connect lists these **by device type, not
 inch size**, and the set changes; the old 6.9" (1320 × 2868) folder no longer matches any slot, so
 `DEVICES` in the render script is the thing to update when the page changes again.
 
-Each folder holds the same six shots:
-
-| # | Shot | What it shows |
-|---|---|---|
-| 1 | `gameplay` | the staff + letter keypad mid-run — score 36, streak 3, best 24 |
-| 2 | `streak` | the milestone celebration: confetti mid-fall, 🎵 "On fire! 5 streak!" |
-| 3 | `workshop` | a part-built guitar with its progress bar + a shelf of 3 finished instruments |
-| 4 | `bassclef` | bass clef showing **middle C on its ledger line** |
-| 5 | `results` | end of a Lives run — 112, 7/10, 70%, best streak 7, sticker shelf |
-| 6 | `paywall` | **this is the IAP review screenshot for Step 4** — real "Unlock Pro — $4.99" + Restore |
-
-Upload **1–5** into each device slot. **6 is not a store screenshot** — it's the IAP review
-screenshot that Step 4 attaches to `note_quest_pro_unlock`, and only one copy is needed.
+Order: 1 gameplay · 2 help after a miss · 3 lesson · 4 progress for grown-ups · 5 streak · 6 workshop ·
+7 bass clef · 8 results. The script also draws `9-paywall`, which is only for the in-app purchase's own
+review screenshot (Step 4), never the store page.
 
 Regenerate any time with `npm i -D playwright-core && node scripts/shoot-screenshots.cjs` — it
 renders from the repo itself (no device, no simulator, no Mac) by driving installed Edge, presets

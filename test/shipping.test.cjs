@@ -100,12 +100,29 @@ test('app.js makes no network requests at all', () => {
   }
 });
 
-test('the only link out of the app is behind the parental gate', () => {
+test('every link out of the app is behind the parental gate', () => {
   const opens = appjs.match(/window\.open\(/g) || [];
-  assert.strictEqual(opens.length, 1, 'exactly one outbound link path is expected');
-  // It must sit inside a ParentalGate onPass handler.
+  assert.strictEqual(opens.length, 2, 'two outbound links: the footer (privacy/support) and the rating link');
+  // The footer's sits inside a ParentalGate onPass handler.
   assert.match(appjs, /ParentalGate,\{ onPass:\(\)=>\{ window\.open\(/,
     'external links must open only after the parental gate passes');
+  // The rating link (and a Buy button with no gate of its own) is on the grown-ups page...
+  const page = appjs.slice(appjs.indexOf('function GrownUpsSheet('), appjs.indexOf('function Footer('));
+  assert.match(page, /window\.open\(RATE_URL/);
+  // ...so that page must only ever open from a gate: the footer's, or the upgrade sheet's.
+  assert.strictEqual((appjs.match(/setGrown\(true\)/g) || []).length, 2, 'a new way in needs its own gate');
+  assert.match(appjs, /ParentalGate,\{ onPass:\(\)=>\{ setGate\(false\); onGrownUps\(\); \}/);
+  assert.match(appjs, /busy \|\| setGate\(\(\)=>onGrownUps\)/);
+  assert.strictEqual((appjs.match(/\bonGrownUps\b/g) || []).length, 6, 'onGrownUps is used somewhere new: is it gated?');
+  // And the upgrade sheet kids can open still sends buy/restore through the gate.
+  assert.match(appjs, /StoreButtons,\{ store, guard:\(fn\)=>setGate\(\(\)=>fn\) \}/);
+});
+
+test('the rating link points at this app in the right store, and is absent on the web', () => {
+  const on = (p) => load({ Capacitor: { isNativePlatform: () => true, getPlatform: () => p, Plugins: {} } }).RATE_URL;
+  assert.strictEqual(load().RATE_URL, '');
+  assert.match(on('ios'), /^https:\/\/apps\.apple\.com\/app\/id6826598589\?action=write-review$/);
+  assert.match(on('android'), /^https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.pablohoney\.notequest$/);
 });
 
 test('no analytics anywhere: the Kids Category forbids it outright', () => {

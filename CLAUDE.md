@@ -16,10 +16,8 @@ Part of a "music-app studio" strategy: one shared engine (music theory + Web Aud
 SVG + freemium paywall + Capacitor/RevenueCat/PostHog pipeline) reused across apps that
 **cross-promote each other**. Sibling repos: `Jazz-Guitar-App`, `Piano-Chords-Lab`.
 
-**Strategic edge (why this app exists):** note-reading apps have a uniquely organic growth
-channel — **music teachers recommend them to their whole studio** (cf. "Note Rush"). That
-word-of-mouth is the lever that beats the no-ad-budget discovery ceiling on the other apps.
-The "teacher outreach kit" on the roadmap is therefore a priority, not an afterthought.
+**No marketing outside the app (Paul, 2027-01-01):** no teacher outreach kit, no ads. Sales work goes into
+the app itself and its store listing. (The teacher channel was the original plan; don't bring it back up.)
 
 ## Workflow Preferences (same as the other apps)
 - Always use model **claude-opus-4-8**.
@@ -39,7 +37,7 @@ Single-file React 18 PWA. React 18.2.0 UMD vendored in `vendor/` (no CDN — wor
 kid-friendly — + `[data-theme="dark"]`). Capacitor iOS **and Android** + Codemagic wired (native
 bridge bundled via esbuild; web app stays build-free — see the Capacitor scaffold below).
 
-## Android (Google Play) — built 2026-12-21, not yet compiled or uploaded
+## Android (Google Play) — compiled and signed in Codemagic 2026-12-21; Play upload not confirmed
 Paul's request ("it's already live on iPhone and should be just about ready for android"). It wasn't
 quite: there was no Android project at all. Now on `dev`:
 - **`android/` IS committed** (unlike `ios/`, which CI generates): `build.gradle` signs from
@@ -54,7 +52,7 @@ quite: there was no Android project at all. Now on `dev`:
 - **Back button:** `useBackClose(close)` registers each sheet/popup on `backStack`; back closes the
   newest (the parental gate before the sheet under it), never mid-purchase, never skips a Workshop
   choice; with nothing open it calls `minimizeApp`. Any NEW sheet must call `useBackClose`
-  (a test checks the five that exist).
+  (a test lists the ones that exist).
 - **Android 15 edge-to-edge:** `#root` and bottom sheets add Capacitor's `--safe-area-inset-*`
   vars, which iOS never sets — the iPhone layout is unchanged.
 - `IAP._paidDownload` returns false on Android (the paid v1.0 download was App Store only).
@@ -71,7 +69,20 @@ quite: there was no Android project at all. Now on `dev`:
   RevenueCat Play app + `goog_` key, build, first upload, app-content forms, test, production).
 - Also changed for everyone: the header uses tighter gaps and never wraps "Note Garden" (it wrapped
   at 360px, the commonest Android width, and on a 375px iPhone SE); the web paywall says Pro is in
-  "the iPhone, iPad and Android app"; sw cache `nq-v10`.
+  "the iPhone, iPad and Android app"; sw cache `nq-v11`.
+
+## v1.1.0 — in-app sales changes (2027-01-01)
+Why: 0 App Store ratings, free play lacked Middle C, and the only pitch was a feature list shown to a child.
+- **Middle C + D free** on treble (`CLEFS.treble.free` starts at -2); lesson has a 4th page for Middle C.
+- **One free Timed round a day:** `trial` state + `nq-trial` (local day last used, written at the first
+  answer). `effMode` is `timed` while `trial`; `pickMode` is the only way in.
+- **`GrownUpsSheet`** (footer button, or the link on `UpgradeSheet`): progress per note, what Pro adds, buy,
+  `RATE_URL` (native only). ⛔ Opens **only from a ParentalGate's onPass**: its buy button and rating link
+  have no gate of their own. A test counts the ways in.
+- **Progress** is `nq-stats` (last 10 tries per note), on the device only, never sent.
+- The Timed clock now pauses while anything covers the game (sheets, workshop).
+- `StoreButtons`/`useStore` are shared by both sheets. Store screenshots live in `app-store/`.
+- Next: STORE.md → "v1.1.0".
 
 ## What's Built (current `app.js`)
 A complete, playable **treble + bass clef note-reading game** with modes, rewards, and IAP:
@@ -136,8 +147,8 @@ A complete, playable **treble + bass clef note-reading game** with modes, reward
 - ~~`IAP` module~~ — ported (see above). Wire `window.Purchases` + `__RC_KEY__` in the iOS build.
 
 ## Freemium Split
-- **Free:** treble-clef notes E4–F5, endless mode, score & streak.
-- **Pro:** ledger-line notes (incl. middle C), bass clef, sharps/flats, extra game modes.
+- **Free:** treble-clef notes C4–F5 (incl. middle C), lessons, endless mode, one Timed round a day, progress page.
+- **Pro:** bass clef, the other notes off the staff, sharps/flats, Timed & Lives any time.
   One-time IAP, **no subscription**.
 
 ## Pricing — researched 2026-10-24, recommend keeping `$4.99`
@@ -179,9 +190,9 @@ exploring *after* v1 ships, not a launch blocker.
      `error` or 5s) that offers Reload, and the `ReactDOM` mount is in try/catch. Guarded by a
      `__nqMounted` flag so a later error can't wipe a running app.
    - `test/shipping.test.cjs` guards both; **verified they actually fail when each bug is put back.**
-9. **Test suite: `npm test` → 70 tests** (`theory`, `shipping`, `android` in `test/`), wired
+9. **Test suite: `npm test` → 75 tests** (`theory`, `shipping`, `android` in `test/`), wired
    into `codemagic.yaml` before the build. The whole staff/pitch map is asserted on both clefs.
-10. **Teacher outreach kit** (printable + studio-license concept) — the growth lever, still to do.
+10. ~~Teacher outreach kit~~ — dropped by Paul 2027-01-01.
 11. ✅ **Two launch decisions settled 2026-10-24 (user's call):**
     - **Ship in the Kids Category** (age band 6–8, rating 4+). One-way door. Consequences now enforced
       in code: `track()` is a **permanent no-op** and the analytics key placeholder is gone from
@@ -224,7 +235,7 @@ the EIN look like an open blocker — it isn't.
       sent 11-26 got it approved **the same day**. Use that after ~1 week of no movement.
     - RevenueCat's data sharing was disclosed and accepted — the StoreKit-2 fallback wasn't needed.
   - **Next:** Release in App Store Connect → **buy once with a real card** (sandbox ≠ production) →
-    teacher outreach kit. ⛔ Never "Remove from Review" on future submissions.
+    (teacher kit dropped). ⛔ Never "Remove from Review" on future submissions.
 
 ## Shared `dev` branch + auto-save (all repos, set 2026-12-01 by the user)
 - Every session works on **`dev`**, not on the `claude/<random>` branch the cloud harness assigns — this file overrides that assignment. Don't create other branches unless asked; if a session ends up on a stray branch with work on it, merge it into `dev`.

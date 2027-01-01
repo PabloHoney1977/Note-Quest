@@ -23,6 +23,10 @@ const IS_DEV = (() => {
   } catch (_) { return false; }
 })();
 const SITE = 'https://highlandmusicapps.com';   // Highland Music LLC — shared support/privacy site
+// This app's own store page, for the rating link on the grown-ups page. None on the web version.
+const RATE_URL = !IS_NATIVE ? '' : IS_ANDROID
+  ? 'https://play.google.com/store/apps/details?id=com.pablohoney.notequest'
+  : 'https://apps.apple.com/app/id6826598589?action=write-review';
 
 /* ── Staff geometry ──
  * step 0 = bottom line (y=96). Each diatonic step up = -7px. Geometry is clef-independent;
@@ -46,13 +50,15 @@ function buildSteps(rootLetter, rootOct, lo, hi){
 }
 
 /* ── Clefs ──
- * free  = on-staff notes (no ledger). pro = ledger-line notes incl. middle C.
+ * free  = what everyone gets. On treble that includes Middle C and the D beside it: they are the
+ *         first notes most piano beginners learn, so free play without them was no use to them.
+ * pro   = the remaining notes off the staff. The whole bass clef is Pro (see effClef in App).
  * treble bottom line = E4; bass bottom line = G2 (so middle C lands one ledger above bass). */
 /* lineWords / spaceWords = the classic memory sentences, bottom to top. Each word's first letter IS
  * the note (a test checks this against `steps`), so the lesson and the miss-review can point at it. */
 const CLEFS = {
   treble: { name:'Treble', glyph:'𝄞', glyphY:90, glyphSize:74,
-            free:[0,1,2,3,4,5,6,7,8], pro:[-2,-1,9,10], steps: buildSteps('E',4,-4,12),
+            free:[-2,-1,0,1,2,3,4,5,6,7,8], pro:[9,10], steps: buildSteps('E',4,-4,12),
             lineWords:['Every','Good','Boy','Does','Fine'], spaceWords:['F','A','C','E'],
             spaceTag:'The spaces spell FACE!' },
   bass:   { name:'Bass',   glyph:'𝄢', glyphY:70, glyphSize:52,
@@ -96,6 +102,32 @@ const MODES = {
   timed:   { name:'Timed',   icon:'⏱', pro:true, seconds:60 },
   lives:   { name:'Lives',   icon:'❤', pro:true, lives:3 },
 };
+
+/* One free Timed round a day, so a kid can find out what a Pro game mode is like. 'nq-trial' holds the
+ * day it was last used; a new day (the device's own calendar) brings another. */
+const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+
+/* ── Progress (for the grown-ups page) ──
+ * Kept in 'nq-stats' on this device only; never sent anywhere. `notes` maps "clef:step" to the last
+ * few first tries at that note, oldest first ("1101" = right, right, wrong, right). */
+const KEEP_TRIES = 10;
+const freshStats = () => ({ seen:0, right:0, days:0, last:'', notes:{} });
+function readStats(raw){
+  try { const s = JSON.parse(raw); return s && s.notes && typeof s.notes === 'object' ? { ...freshStats(), ...s } : freshStats(); }
+  catch(_) { return freshStats(); }
+}
+function addResult(s, clef, step, ok, letterOk, today){
+  const key = clef + ':' + step;
+  return { seen: s.seen + 1, right: s.right + (ok ? 1 : 0),
+    days: s.days + (s.last === today ? 0 : 1), last: today,
+    notes: { ...s.notes, [key]: ((s.notes[key] || '') + (letterOk ? '1' : '0')).slice(-KEEP_TRIES) } };
+}
+/* 'new' = not seen yet · 'known' = at least 4 tries with 80% of the recent ones right · else 'learning' */
+function noteStatus(s, clef, step){
+  const t = s.notes[clef + ':' + step] || '';
+  if (!t) return 'new';
+  return t.length >= 4 && t.split('1').length - 1 >= t.length * 0.8 ? 'known' : 'learning';
+}
 
 /* ── Sticker rewards ── earned at streak milestones, persisted, shown on the results shelf.
  * Kids collect these; each is also the celebration shown mid-run when the streak lands on it. */
@@ -352,14 +384,16 @@ function LessonStaff({ clef, steps, active, onTap }){
     e('text',{ x:x0+6, y:def.glyphY, fontSize:def.glyphSize, fill:'var(--staff)', style:{fontFamily:'Georgia,"Times New Roman",serif'} }, def.glyph),
     steps.map((st,i) => { const x = xa + i*gap, y = yForStep(st), on = i === active, ink = on ? 'var(--good)' : 'var(--note)';
       return e('g',{ key:i, onClick: onTap ? ()=>onTap(i) : undefined, style:{ cursor:'pointer' } },
-        e('rect',{ x:x-13, y:30, width:26, height:H-30, fill:'transparent' }),      // fat tap target
+        e('rect',{ x:x-13, y:16, width:26, height:H-16, fill:'transparent' }),      // fat tap target
+        (needsLedgerBelow(st) || needsLedgerAbove(st)) && st % 2 === 0
+          ? e('line',{ x1:x-17, y1:y, x2:x+17, y2:y, stroke:'var(--staff)', strokeWidth:1.6 }) : null,
         e('ellipse',{ cx:x, cy:y, rx: on?12.5:11, ry: on?9.5:8.5, fill:ink }),
         e('text',{ x, y:H-8, fontSize: on?20:17, fontWeight:900, textAnchor:'middle', fill: on ? 'var(--good)' : 'var(--txt)' }, def.steps[st].l));
     }));
 }
 
-/* "Learn the notes" — a 3-page lesson: lines (Every Good Boy Does Fine), spaces (FACE), then both
- * together climbing the alphabet. Shown once on first launch (nq-intro) and from the 📖 button. */
+/* "Learn the notes" — a 4-page lesson: lines (Every Good Boy Does Fine), spaces (FACE), both
+ * together climbing the alphabet, then Middle C just off the staff. Shown once on first launch (nq-intro) and from the 📖 button. */
 function LearnSheet({ clefs, startClef, onClose }){
   useBackClose(onClose);
   const [clef, setClef] = React.useState(startClef);
@@ -377,6 +411,9 @@ function LearnSheet({ clefs, startClef, onClose }){
       intro:'The 4 spaces between the lines, from the bottom up:' },
     { title:'Put them together', steps:[0,1,2,3,4,5,6,7,8], words:null,
       intro:'Line, space, line, space… going up, the letters just climb the alphabet.' },
+    { title:'Middle C 🎹', steps: clef==='bass' ? [8,9,10] : [-2,-1,0], words:null,
+      intro: clef==='bass' ? 'Keep climbing past the top line: A, B, then Middle C on its own little line.'
+                           : 'Below the staff, Middle C gets its own little line. Then D, then E on the bottom line.' },
   ];
   const pg = pages[page], last = page === pages.length - 1;
   const hit = (i) => { stop(); setAct(i); tone(midiOf(def.steps[pg.steps[i]])); };
@@ -469,59 +506,146 @@ function ParentalGate({ onPass, onCancel }){
   );
 }
 
-/* ── Upgrade sheet (RevenueCat purchase + restore, behind the parental gate) ── */
-function UpgradeSheet({ onClose }){
+/* ── Upgrade sheet + grown-ups page (RevenueCat purchase + restore, behind the parental gate) ── */
+const PRO_FEATURES = [
+  ['🎼', 'Bass clef', 'The left hand on piano, plus cello, trombone and tuba.'],
+  ['↕️', 'More notes', 'High and low notes that go past the staff.'],
+  ['♯', 'Sharps & flats', 'The next step once the letters are easy.'],
+  ['⏱', 'Timed & Lives games', 'Play them as often as you like.'],
+];
+const proFeatureList = () => e('div',{style:{display:'grid',gap:9,marginBottom:14}},
+  PRO_FEATURES.map(([icon,name,why]) => e('div',{ key:name, style:{ display:'flex', gap:10, alignItems:'flex-start' } },
+    e('div',{style:{width:24,textAlign:'center',fontSize:'1.1rem',fontWeight:900,color:'var(--accent)',lineHeight:1.3}}, icon),
+    e('div',{style:{flex:1,fontSize:'.88rem',lineHeight:1.4}},
+      e('b',null,name), e('span',{style:{color:'var(--hint)'}}, ' — ' + why)))));
+
+function useStore(onDone){
   const [busy, setBusy] = React.useState('');   // '' | 'buy' | 'restore'
-  useBackClose(() => busy || onClose());          // never close mid-purchase
   const [msg, setMsg]   = React.useState('');
-  const [gate, setGate] = React.useState(null); // pending action awaiting the grown-up check
-  const price = IS_NATIVE ? IAP.price : PRICE;  // native shows the store's localized price only
-  // No store on the public web build (see IS_DEV) — point to the apps instead of showing a dead button.
-  const canBuy = IS_NATIVE || IS_DEV;
   const run = async (kind, fn, failMsg) => {
     if (busy) return;
     setBusy(kind); setMsg('');
     const r = await fn();
     setBusy('');
-    if (r && r.ok) onClose();                    // entitlement flows in via IAP.subscribe
+    if (r && r.ok) onDone();                     // entitlement flows in via IAP.subscribe
     else if (!(r && r.cancelled)) setMsg(failMsg);
   };
+  return { busy, msg,
+    buy:     () => run('buy',     () => IAP.purchase(), 'Purchase didn’t complete. Please try again.'),
+    restore: () => run('restore', () => IAP.restore(),  'No previous purchase found.') };
+}
+
+/* Buy + restore. `guard(fn)` decides how an action starts: the upgrade sheet passes it through the
+ * parental gate; the grown-ups page is itself behind the gate, so it runs it directly. */
+function StoreButtons({ store, guard }){
+  const { busy, msg } = store;
+  const price = IS_NATIVE ? IAP.price : PRICE;  // native shows the store's localized price only
+  // No store on the public web build (see IS_DEV) — point to the apps instead of showing a dead button.
+  if (!(IS_NATIVE || IS_DEV)) return e('div',{style:{padding:'14px 16px',borderRadius:14,background:'var(--bg)',border:'1px solid var(--border)',fontSize:'.9rem',lineHeight:1.5,color:'var(--hint)'}},
+    e('b',{style:{color:'var(--txt)'}},'Get it in the app.'),
+    ' Note Garden Pro is a one-time purchase in the iPhone, iPad and Android app — it can’t be bought from the web version.');
+  return e(React.Fragment, null,
+    msg ? e('div',{style:{fontSize:'.85rem',color:'var(--bad)',marginBottom:12,fontWeight:600}}, msg) : null,
+    e('button',{ onClick:()=>guard(store.buy), disabled:!!busy,
+      style:{ width:'100%', padding:16, borderRadius:14, cursor:busy?'default':'pointer', opacity:busy&&busy!=='buy'?.6:1, fontWeight:800, fontSize:'1.05rem', background:'var(--accent)', border:'none', color:'#fff' } },
+      busy==='buy' ? 'Unlocking…' : 'Unlock Pro' + (price ? ' — ' + price : '')),
+    e('button',{ onClick:()=>guard(store.restore), disabled:!!busy,
+      style:{ width:'100%', padding:11, marginTop:10, borderRadius:12, cursor:busy?'default':'pointer', fontWeight:700, background:'transparent', border:'1px solid var(--border)', color:'var(--txt)' } },
+      busy==='restore' ? 'Restoring…' : 'Restore purchase'));
+}
+
+function UpgradeSheet({ onClose, onGrownUps }){
+  const store = useStore(onClose), { busy } = store;
+  useBackClose(() => busy || onClose());          // never close mid-purchase
+  const [gate, setGate] = React.useState(null); // pending action awaiting the grown-up check
   return e('div',{ onClick:()=> busy || onClose(), style:{ position:'fixed', inset:0, background:'rgba(20,10,40,.55)', display:'flex', alignItems:'flex-end', zIndex:50 } },
-    e('div',{ onClick:ev=>ev.stopPropagation(), style:{ width:'100%', maxWidth:560, margin:'0 auto', background:'var(--bg2)', borderRadius:'20px 20px 0 0', padding:'22px 20px 30px', paddingBottom:sheetBottom(30), border:'1px solid var(--border)' } },
+    e('div',{ onClick:ev=>ev.stopPropagation(), style:{ width:'100%', maxWidth:560, margin:'0 auto', background:'var(--bg2)', borderRadius:'20px 20px 0 0', padding:'22px 20px 30px', paddingBottom:sheetBottom(20), border:'1px solid var(--border)', maxHeight:'92vh', overflowY:'auto' } },
       e('div',{style:{width:42,height:5,borderRadius:3,background:'var(--border)',margin:'0 auto 16px'}}),
-      e('div',{style:{fontSize:'1.25rem',fontWeight:800,marginBottom:6}},'Unlock Pro 🎉'),
-      e('div',{style:{fontSize:'.95rem',color:'var(--hint)',marginBottom:18,lineHeight:1.5}},
-        'Pro adds the bass clef, harder notes (ledger lines & middle C), game modes (Timed & Lives), and sharps & flats. One price, forever — no subscription.'),
-      msg ? e('div',{style:{fontSize:'.85rem',color:'var(--bad)',marginBottom:12,fontWeight:600}}, msg) : null,
-      !canBuy ? e('div',{style:{padding:'14px 16px',borderRadius:14,background:'var(--bg)',border:'1px solid var(--border)',fontSize:'.9rem',lineHeight:1.5,color:'var(--hint)'}},
-        e('b',{style:{color:'var(--txt)'}},'Get it in the app.'),
-        ' Note Garden Pro is a one-time purchase in the iPhone, iPad and Android app — it can’t be bought from the web version.') : null,
-      canBuy ? e('button',{ onClick:()=>setGate(()=>()=>run('buy', ()=>IAP.purchase(), 'Purchase didn’t complete. Please try again.')), disabled:!!busy,
-        style:{ width:'100%', padding:16, borderRadius:14, cursor:busy?'default':'pointer', opacity:busy&&busy!=='buy'?.6:1, fontWeight:800, fontSize:'1.05rem', background:'var(--accent)', border:'none', color:'#fff' } },
-        busy==='buy' ? 'Unlocking…' : 'Unlock Pro' + (price ? ' — ' + price : '')) : null,
-      canBuy ? e('button',{ onClick:()=>setGate(()=>()=>run('restore', ()=>IAP.restore(), 'No previous purchase found.')), disabled:!!busy,
-        style:{ width:'100%', padding:11, marginTop:10, borderRadius:12, cursor:busy?'default':'pointer', fontWeight:700, background:'transparent', border:'1px solid var(--border)', color:'var(--txt)' } },
-        busy==='restore' ? 'Restoring…' : 'Restore purchase') : null,
-      e('button',{ onClick:()=> busy || onClose(), style:{ width:'100%', padding:12, marginTop:8, borderRadius:12, cursor:'pointer', fontWeight:700, background:'transparent', border:'none', color:'var(--hint)' } }, 'Keep playing free')
+      e('div',{style:{fontSize:'1.25rem',fontWeight:800,marginBottom:12}},'Unlock Pro 🎉'),
+      proFeatureList(),
+      e('div',{style:{fontSize:'.88rem',color:'var(--hint)',marginBottom:14}}, 'One price, forever — no subscription.'),
+      e(StoreButtons,{ store, guard:(fn)=>setGate(()=>fn) }),
+      e('button',{ onClick:()=> busy || setGate(()=>onGrownUps), style:{ width:'100%', padding:'12px 8px 6px', marginTop:4, cursor:'pointer', fontWeight:700, fontSize:'.85rem', background:'transparent', border:'none', color:'var(--accent)' } }, 'Grown-ups: see your child’s progress'),
+      e('button',{ onClick:()=> busy || onClose(), style:{ width:'100%', padding:10, borderRadius:12, cursor:'pointer', fontWeight:700, background:'transparent', border:'none', color:'var(--hint)' } }, 'Keep playing free')
     ),
     gate ? e(ParentalGate,{ onPass:()=>{ const go = gate; setGate(null); go(); }, onCancel:()=>setGate(null) }) : null
   );
 }
 
-/* ── Footer: privacy & support links (external → parental gate first) ── */
-function Footer(){
+/* Where a note sits, in few words, for the "worth practicing" line: "D (line 4)", "Middle C". */
+function spotName(clef, step){
+  const h = hintFor(clef, step), l = CLEFS[clef].steps[step].l;
+  if (h.middleC) return 'Middle C';
+  return l + (h.kind === 'off' ? (step < 0 ? ' (below the staff)' : ' (above the staff)') : ' (' + h.kind + ' ' + (h.idx+1) + ')');
+}
+
+/* ── For grown-ups ──
+ * Progress, what Pro adds, and the rating link. ⛔ Only ever opened from a ParentalGate's onPass (a
+ * test checks it): it sells, and it links out of the app, which the Kids category allows only there. */
+function GrownUpsSheet({ stats, best, isPro, onClose }){
+  const store = useStore(() => {}), { busy } = store;   // stays open after buying: the page turns into Pro
+  useBackClose(() => busy || onClose());
+  const clefs = ['treble','bass'].filter(c => c === 'treble' || isPro);
+  const steps = (c) => buildPool(isPro, c).map(q => q.step).sort((a,b) => a-b);
+  const weak = clefs.flatMap(c => steps(c).filter(s => noteStatus(stats, c, s) === 'learning').map(s => spotName(c, s) + (isPro ? ', ' + c : '')));
+  const known = (c) => steps(c).filter(s => noteStatus(stats, c, s) === 'known').length;
+  const ready = !isPro && known('treble') >= 8;
+  const head = (t) => e('div',{style:{fontSize:'.72rem',color:'var(--hint)',letterSpacing:'.06em',fontWeight:800,margin:'18px 0 8px'}}, t);
+  const tile = (v,l) => e('div',{ key:l, style:{ flex:1, textAlign:'center' } },
+    e('div',{style:{fontSize:'1.2rem',fontWeight:800}}, v), e('div',{style:{fontSize:'.68rem',color:'var(--hint)',marginTop:2}}, l));
+  const LOOK = { known:{ background:'var(--good)', color:'#fff', border:'1px solid var(--good)' },
+    learning:{ background:'transparent', color:'var(--txt)', border:'2px solid var(--accent)' },
+    'new':{ background:'transparent', color:'var(--hint)', border:'1px dashed var(--border)' } };
+  const SAY = { known:'knows it', learning:'still practicing', 'new':'not seen yet' };
+  return e('div',{ onClick:()=> busy || onClose(), style:{ position:'fixed', inset:0, background:'rgba(20,10,40,.55)', display:'flex', alignItems:'flex-end', zIndex:56 } },
+    e('div',{ onClick:ev=>ev.stopPropagation(), style:{ width:'100%', maxWidth:560, margin:'0 auto', background:'var(--bg2)', borderRadius:'20px 20px 0 0', padding:'20px 20px 24px', paddingBottom:sheetBottom(20), border:'1px solid var(--border)', maxHeight:'92vh', overflowY:'auto' } },
+      e('div',{style:{width:42,height:5,borderRadius:3,background:'var(--border)',margin:'0 auto 14px'}}),
+      e('div',{style:{fontSize:'1.2rem',fontWeight:900}}, 'For grown-ups'),
+      head('PROGRESS'),
+      stats.seen ? e(React.Fragment, null,
+        e('div',{style:{display:'flex',marginBottom:4}},
+          tile(stats.right, 'notes read'), tile(Math.round(stats.right/stats.seen*100)+'%', 'right first time'),
+          tile(stats.days, stats.days===1 ? 'day played' : 'days played'), tile(best, 'best streak')),
+        clefs.map(c => e('div',{ key:c, style:{ marginTop:14 } },
+          e('div',{style:{fontSize:'.9rem',fontWeight:700,marginBottom:7}}, CLEFS[c].name + ' clef: knows ' + known(c) + ' of ' + steps(c).length + ' notes'),
+          e('div',{style:{display:'flex',gap:4}}, steps(c).map(s => { const st = noteStatus(stats, c, s);
+            return e('div',{ key:s, title:spotName(c,s)+': '+SAY[st], style:{ flex:1, maxWidth:34, height:30, display:'flex', alignItems:'center', justifyContent:'center',
+              borderRadius:8, fontSize:'.85rem', fontWeight:800, boxSizing:'border-box', ...LOOK[st] } }, CLEFS[c].steps[s].l); })))),
+        e('div',{style:{fontSize:'.75rem',color:'var(--hint)',marginTop:8,lineHeight:1.5}}, 'Lowest note to highest. Filled = knows it, outlined = still practicing, dashed = not seen yet.'),
+        weak.length ? e('div',{style:{fontSize:'.88rem',marginTop:10,lineHeight:1.5}}, e('b',null,'Worth practicing: '), weak.slice(0,4).join('; ') + '.') : null
+      ) : e('div',{style:{fontSize:'.9rem',color:'var(--hint)',lineHeight:1.5}}, 'Nothing yet. Progress shows up here once your child has played a few notes.'),
+      e('div',{style:{fontSize:'.75rem',color:'var(--hint)',marginTop:10}}, 'Progress stays on this device.'),
+      isPro ? e('div',{style:{marginTop:18,padding:'12px 14px',borderRadius:14,background:'var(--bg)',border:'1px solid var(--border)',fontSize:'.9rem',fontWeight:700}}, 'Pro is unlocked. Thank you! 🎉')
+        : e(React.Fragment, null,
+            head('WHAT PRO ADDS'),
+            ready ? e('div',{style:{fontSize:'.92rem',fontWeight:700,marginBottom:10,lineHeight:1.45}}, 'Your child knows most of the treble notes. The bass clef is a good next step.') : null,
+            proFeatureList(),
+            e('div',{style:{fontSize:'.85rem',color:'var(--hint)',marginBottom:14,lineHeight:1.5}}, 'Pay once and keep it. No subscription, no ads, no accounts.'),
+            e(StoreButtons,{ store, guard:(fn)=>fn() })),
+      RATE_URL ? e('button',{ onClick:()=>window.open(RATE_URL, '_blank'),
+        style:{ width:'100%', padding:12, marginTop:10, borderRadius:12, cursor:'pointer', fontWeight:700, background:'transparent', border:'1px solid var(--border)', color:'var(--txt)' } }, 'Rate or review Note Garden') : null,
+      e('button',{ onClick:()=> busy || onClose(), style:{ width:'100%', padding:12, marginTop:6, borderRadius:12, cursor:'pointer', fontWeight:700, background:'transparent', border:'none', color:'var(--hint)' } }, 'Close')
+    ));
+}
+
+/* ── Footer: grown-ups page + privacy & support links (all through the parental gate) ── */
+function Footer({ onGrownUps }){
   const [url, setUrl] = React.useState(null);
+  const [gate, setGate] = React.useState(false);
   const link = (label, href) => e('button',{ onClick:()=>setUrl(href),
     style:{ background:'transparent', border:'none', cursor:'pointer', color:'var(--hint)', fontSize:'.75rem', fontWeight:600, padding:'4px 6px' } }, label);
   return e('div',{style:{textAlign:'center',padding:'0 0 24px',fontSize:'.75rem',color:'var(--hint)'}},
+    e('button',{ onClick:()=>setGate(true), style:{ display:'block', margin:'0 auto 10px', padding:'9px 16px', borderRadius:20, cursor:'pointer', fontSize:'.8rem', fontWeight:700,
+      border:'1px solid var(--border)', background:'var(--bg2)', color:'var(--txt)' } }, 'For grown-ups: see progress'),
     link('Privacy', SITE + '/privacy.html'), '·', link('Support', SITE + '/support.html'),
     e('div',{style:{marginTop:2,opacity:.8}}, '© Highland Music LLC'),
+    gate ? e(ParentalGate,{ onPass:()=>{ setGate(false); onGrownUps(); }, onCancel:()=>setGate(false) }) : null,
     url ? e(ParentalGate,{ onPass:()=>{ window.open(url, '_blank'); setUrl(null); }, onCancel:()=>setUrl(null) }) : null
   );
 }
 
 /* ── Results screen (shown when a timed/lives run ends) ── */
-function Results({ card, reason, score, correct, answered, runBest, best, stickers, onAgain }){
+function Results({ card, reason, score, correct, answered, runBest, best, stickers, onAgain, freeRound, onUpgrade }){
   const acc = answered ? Math.round(correct/answered*100) : 0;
   const tile = (val,lbl) => e('div',{style:{textAlign:'center',flex:1}},
     e('div',{style:{fontSize:'1.4rem',fontWeight:800}}, val),
@@ -529,7 +653,7 @@ function Results({ card, reason, score, correct, answered, runBest, best, sticke
   return e('div',{ style:{...card, textAlign:'center'} },
     e('div',{style:{fontSize:'2.2rem'}}, '🎉'),
     e('div',{style:{fontSize:'1.3rem',fontWeight:900,margin:'2px 0 2px'}}, reason),
-    e('div',{style:{fontSize:'.85rem',color:'var(--hint)',marginBottom:14}}, 'Great practicing!'),
+    e('div',{style:{fontSize:'.85rem',color:'var(--hint)',marginBottom:14,lineHeight:1.5}}, freeRound ? 'Great practicing! That was today’s free Timed round. You get another one tomorrow.' : 'Great practicing!'),
     e('div',{style:{display:'flex',marginBottom:16}},
       tile('⭐ '+score,'SCORE'), tile(correct+'/'+answered,'CORRECT'),
       tile(acc+'%','ACCURACY'), tile('🔥 '+runBest,'BEST STREAK')),
@@ -543,7 +667,9 @@ function Results({ card, reason, score, correct, answered, runBest, best, sticke
           e('div',{style:{fontSize:'.58rem',color:'var(--hint)',marginTop:2}}, s.at));
       })),
     e('button',{ onClick:onAgain, style:{ width:'100%', padding:15, borderRadius:14, cursor:'pointer',
-      fontWeight:800, fontSize:'1.05rem', background:'var(--accent)', border:'none', color:'#fff' } }, 'Play again ▶')
+      fontWeight:800, fontSize:'1.05rem', background:'var(--accent)', border:'none', color:'#fff' } }, freeRound ? 'Keep playing ▶' : 'Play again ▶'),
+    freeRound ? e('button',{ onClick:onUpgrade, style:{ width:'100%', padding:12, marginTop:10, borderRadius:12, cursor:'pointer',
+      fontWeight:700, background:'transparent', border:'1px dashed var(--accent)', color:'var(--accent)' } }, 'Play Timed any time 🔒') : null
   );
 }
 
@@ -743,11 +869,17 @@ function App(){
   const retry = React.useRef([]);
   const [reward, setReward] = React.useState(null); // milestone celebration, or null
   const [upg, setUpg]     = React.useState(false);
+  const [grown, setGrown] = React.useState(false);   // grown-ups page — only ever set after the parental gate
+  const [stats, setStats] = React.useState(() => readStats(localStorage.getItem('nq-stats')));
+  const [trial, setTrial] = React.useState(false);   // playing today's free Timed round
+  const [trialDay, setTrialDay] = React.useState(() => localStorage.getItem('nq-trial') || '');
   const isPro = pro;
+  const trialReady = !isPro && trialDay !== dayKey();
 
-  // clef, non-endless modes & accidentals are Pro features; free users are pinned to treble/endless/naturals
+  // clef, non-endless modes & accidentals are Pro features; free users are pinned to treble/endless/naturals,
+  // apart from one Timed round a day (`trial`)
   const effClef = isPro ? clefMode : 'treble';
-  const effMode = isPro ? mode : 'endless';
+  const effMode = trial ? 'timed' : isPro ? mode : 'endless';
   const effAcc  = isPro && accidentals;
   const pool = React.useMemo(() => buildPool(isPro, effClef), [isPro, effClef]);
   // pick a {clef,step} and, when accidentals are on, sometimes attach a sensible sharp/flat
@@ -761,7 +893,7 @@ function App(){
     }
     return { ...base, acc };
   }, [pool, effAcc]);
-  const [q, setQ] = React.useState(() => ({ ...buildPool(false,'treble')[(Math.random()*9)|0], acc:0 }));
+  const [q, setQ] = React.useState(() => { const p = buildPool(false,'treble'); return { ...p[(Math.random()*p.length)|0], acc:0 }; });
 
   // entitlement: hydrate from RevenueCat (or web fallback) and stay subscribed
   React.useEffect(()=>{ const off = IAP.subscribe(setPro); IAP.init(); return off; },[]);
@@ -771,6 +903,9 @@ function App(){
   React.useEffect(()=>{ localStorage.setItem('nq-acc', accidentals ? '1' : '0'); },[accidentals]);
   React.useEffect(()=>{ localStorage.setItem('nq-build', JSON.stringify(build)); },[build]);
   React.useEffect(()=>{ localStorage.setItem('nq-shelf', JSON.stringify(shelf)); },[shelf]);
+  React.useEffect(()=>{ localStorage.setItem('nq-stats', JSON.stringify(stats)); },[stats]);
+  // bought Pro during the free round: carry on in Timed as a normal Pro mode
+  React.useEffect(()=>{ if (isPro && trial){ setMode('timed'); setTrial(false); } },[isPro, trial]);
   React.useEffect(()=>{ track('app.loaded'); },[]);
   // when the pool/accidentals change, serve a fresh question — without ending the run
   React.useEffect(()=>{ retry.current = []; setFb(null); setReview(null); setSelAcc(0); setQ(pick()); },[pick]);
@@ -791,13 +926,24 @@ function App(){
     setFb(null); setReview(null); setReward(null); setSelAcc(0); setPhase('play'); setQ(pick());
   }, [pick]);
 
-  // countdown for timed mode (paused while a miss is being reviewed — learning shouldn't cost time)
+  // the free Timed round is used up once it has really been played: at the first answer, or if time runs out
+  const spendTrial = () => { if (!trial) return; const d = dayKey(); localStorage.setItem('nq-trial', d); setTrialDay(d); };
+  // mode buttons. A free player's Timed button starts the daily round; tapping it again mid-round does nothing.
+  const pickMode = (m) => {
+    if (isPro) setMode(m);
+    else { if (m==='timed' && trial) return; setTrial(m==='timed'); }
+    startRun();
+  };
+
+  // countdown for timed mode (paused while a miss is being reviewed — learning shouldn't cost time —
+  // and while anything covers the game)
+  const covered = !!(review || learn || upg || grown || workshop || wsOpen);
   React.useEffect(()=>{
-    if (phase!=='play' || effMode!=='timed' || review || learn) return;
-    if (timeLeft<=0){ setPhase('results'); track('run.ended',{mode:'timed'}); return; }
+    if (phase!=='play' || effMode!=='timed' || covered) return;
+    if (timeLeft<=0){ spendTrial(); setPhase('results'); track('run.ended',{mode:'timed'}); return; }
     const id = setTimeout(()=> setTimeLeft(t=>t-1), 1000);
     return ()=>clearTimeout(id);
-  },[phase, effMode, timeLeft, review, learn]);
+  },[phase, effMode, timeLeft, covered]);
 
   const note = CLEFS[q.clef].steps[q.step];
 
@@ -851,6 +997,8 @@ function App(){
     const ok = letter === note.l && selAcc === q.acc;   // letter and accidental must both match
     tone(midiOf(note) + q.acc);
     setAnswered(a => a+1);
+    spendTrial();
+    setStats(s => addResult(s, q.clef, q.step, ok, letter === note.l, dayKey()));
     if (ok){
       setFb({ ok, letter });
       const ns = streak + 1;
@@ -922,12 +1070,14 @@ function App(){
       ? e(Results,{ card,
           reason: effMode==='timed' ? "Time's up!" : 'Out of lives!',
           score, correct, answered, runBest, best, stickers,
-          onAgain: startRun })
+          freeRound: trial, onUpgrade: ()=>setUpg(true),
+          onAgain: trial ? ()=>pickMode('endless') : startRun })
       : e(React.Fragment, null,
-          // mode selector — timed/lives are Pro
+          // mode selector — timed/lives are Pro, except one free Timed round a day
           e('div',{style:{display:'flex',gap:6,marginBottom:10}},
-            Object.keys(MODES).map(m => pill(effMode, m, MODES[m].name + ' ' + MODES[m].icon,
-              !isPro && MODES[m].pro, (v)=>{ setMode(v); startRun(); }))),
+            Object.keys(MODES).map(m => { const daily = m==='timed' && !isPro && (trial || trialReady);
+              return pill(effMode, m, (daily && !trial ? 'Try ' : '') + MODES[m].name + ' ' + MODES[m].icon,
+                !isPro && MODES[m].pro && !daily, pickMode); })),
           // clef selector — bass/both are Pro
           e('div',{style:{display:'flex',gap:6,marginBottom:10}},
             ['treble','bass','both'].map(c => pill(effClef, c, CLEFS[c] ? CLEFS[c].name : 'Both',
@@ -988,9 +1138,10 @@ function App(){
             'Bass clef, game modes & more 🔒') : e('div',{style:{height:30}})
         ),
 
-    e(Footer),
+    e(Footer,{ onGrownUps:()=>setGrown(true) }),
 
-    upg ? e(UpgradeSheet,{ onClose:()=>setUpg(false) }) : null,
+    upg ? e(UpgradeSheet,{ onClose:()=>setUpg(false), onGrownUps:()=>{ setUpg(false); setGrown(true); } }) : null,
+    grown ? e(GrownUpsSheet,{ stats, best, isPro, onClose:()=>setGrown(false) }) : null,
     workshop ? e(WorkshopModal,{ ws:workshop, build, onChoose:chooseOption, onClose:()=>setWorkshop(null) }) : null,
     wsOpen ? e(WorkshopSheet,{ build, shelf, onClose:()=>setWsOpen(false) }) : null,
     learn ? e(LearnSheet,{ clefs: isPro ? ['treble','bass'] : ['treble'], startClef: effClef==='bass' ? 'bass' : 'treble', onClose:closeLearn }) : null

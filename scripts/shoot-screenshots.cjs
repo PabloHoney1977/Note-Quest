@@ -164,7 +164,39 @@ const SHOTS = {
     await sleep(600);
   },
 
-  // 6 — the paywall. Doubles as the IAP review screenshot App Store Connect requires, which is why
+  // A miss on a line note: the right name, its line lit up, and the memory sentence. Waits for a line
+  // note so "Every Good Boy Does Fine" is what the picture shows.
+  async mistakes(page) {
+    for (let i = 0; i < 60; i++) {
+      const n = await readNote(page);
+      if (n.step >= 2 && n.step <= 6 && n.step % 2 === 0) { await answerWrong(page); return; }
+      await answerRight(page);
+    }
+    throw new Error('never drew a middle line note');
+  },
+
+  // The lesson, first page: the lines, with one note lit up as if just tapped.
+  async lesson(page) {
+    await page.click('[title="Learn the notes"]');
+    await sleep(200);
+    await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Good').click());
+    await sleep(400);
+  },
+
+  // The grown-ups page (progress), through the real parental gate.
+  async progress(page) {
+    const tap = (t) => page.evaluate((want) => [...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === want).pop().click(), t);
+    await tap('For grown-ups: see progress');
+    await sleep(200);
+    const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+    const q = await page.evaluate(() => [...document.querySelectorAll('b')].map((b) => b.textContent).find((t) => / times /.test(t)));
+    const [a, b] = q.split(' times ').map((w) => words.indexOf(w));
+    for (const d of String(a * b)) { await tap(d); await sleep(60); }
+    await tap('OK');
+    await sleep(400);
+  },
+
+  // The paywall. Not for the store page: it is the IAP review screenshot App Store Connect requires, which is why
   //     it runs with nq-dev so the real "Unlock Pro — $4.99" button renders instead of the
   //     "Coming to the App Store" note the public web build shows.
   async paywall(page) {
@@ -176,7 +208,16 @@ const SHOTS = {
   },
 };
 
+// Sample progress for the grown-ups page: most notes known, two still being practiced.
+const known = '1111111111', wobbly = '110101';
+const STATS = { seen: 214, right: 189, days: 12, last: '2027-01-01', notes: {
+  ...Object.fromEntries([-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((s) => ['treble:' + s, s === 7 ? wobbly : known])),
+  ...Object.fromEntries([0, 1, 2, 3, 4, 5, 10].map((s) => ['bass:' + s, s === 3 ? wobbly : known])) } };
+
 const STATE = {
+  mistakes: { 'nq-pro': '1', 'nq-clef': 'treble', 'nq-mode': 'endless', 'nq-best': '24' },
+  lesson: { 'nq-pro': '0', 'nq-best': '24' },
+  progress: { 'nq-pro': '1', 'nq-clef': 'treble', 'nq-mode': 'endless', 'nq-best': '24', 'nq-stats': JSON.stringify(STATS) },
   gameplay: { 'nq-pro': '1', 'nq-clef': 'treble', 'nq-mode': 'endless', 'nq-best': '24' },
   streak: { 'nq-pro': '1', 'nq-clef': 'treble', 'nq-mode': 'endless', 'nq-best': '24' },
   workshop: { 'nq-pro': '1', 'nq-best': '24' },
@@ -184,7 +225,8 @@ const STATE = {
   results: { 'nq-pro': '1', 'nq-clef': 'treble', 'nq-mode': 'lives', 'nq-best': '24' },
   paywall: { 'nq-pro': '0', 'nq-dev': '1', 'nq-best': '12' },
 };
-const ORDER = ['gameplay', 'streak', 'workshop', 'bassclef', 'results', 'paywall'];
+// Store order: the game, then "it teaches" (lesson, help after a miss, progress), then the rewards and Pro.
+const ORDER = ['gameplay', 'mistakes', 'lesson', 'progress', 'streak', 'workshop', 'bassclef'].concat(PLAY ? [] : ['results', 'paywall']);
 
 (async () => {
   const srv = await serve();

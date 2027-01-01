@@ -12,6 +12,7 @@ const EXPORTS = [
   'midiOf', 'buildSteps', 'CLEFS', 'hintFor', 'buildPool', 'MODES', 'STICKERS',
   'LETTERS', 'ACCIDENTALS', 'accSym', 'noteName', 'canSharp', 'canFlat', 'PRICE', 'SITE',
   'IAP',   // identifiers only — the store calls are never exercised here
+  'dayKey', 'freshStats', 'readStats', 'addResult', 'noteStatus', 'RATE_URL',
   'IS_NATIVE', 'IS_ANDROID', 'backStack', 'onBackButton',
 ];
 
