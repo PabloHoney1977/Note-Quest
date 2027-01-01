@@ -7,6 +7,10 @@
     "backgroundColor": "#f3f0ff"
   },
   "plugins": {
-    "Purchases": {}
+    "Purchases": {},
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_note",
+      "iconColor": "#7C4DFF"
+    }
   }
 }

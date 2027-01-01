@@ -36,7 +36,8 @@ FREE
 • Endless mode with score, streak and best score
 • One Timed round every day
 • Sticker rewards and the Instrument Workshop
-• A grown-ups page with your child's progress
+• A daily streak, with one missed day a week forgiven
+• A grown-ups page with your child's progress and an optional daily reminder
 
 NOTE GARDEN PRO (one-time purchase — no subscription)
 • Bass clef, and treble + bass mixed

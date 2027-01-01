@@ -50,6 +50,14 @@ test("a children's app never asks for the advertising ID", () => {
   assert.deepStrictEqual(asked, ['android.permission.INTERNET']);
 });
 
+test('the practice reminder: plugin wired in, its icon present, and no exact-alarm permission', () => {
+  assert.match(manifest, /android\.permission\.SCHEDULE_EXACT_ALARM" tools:node="remove"/);
+  assert.match(read('native/rc-bridge.mjs'), /window\.LocalNotifications = LocalNotifications/);
+  assert.match(read('android/app/capacitor.build.gradle'), /capacitor-local-notifications/);
+  const icon = cap.plugins.LocalNotifications.smallIcon;
+  assert.ok(existsSync(join(root, `android/app/src/main/res/drawable/${icon}.xml`)), 'without it Android shows a generic icon');
+});
+
 test('the Capacitor Android library matches the core library it runs with', () => {
   const pkg = JSON.parse(read('package.json'));
   const major = (v) => +String(v).replace(/^[^\d]*/, '').split('.')[0];
@@ -155,7 +163,7 @@ test('Android back closes the newest sheet first, and only leaves the app when n
 
 test('every sheet and popup registers with the back button', () => {
   const appjs = read('app.js');
-  for (const c of ['ParentalGate', 'UpgradeSheet', 'GrownUpsSheet', 'LearnSheet', 'WorkshopModal', 'WorkshopSheet']) {
+  for (const c of ['ParentalGate', 'UpgradeSheet', 'GrownUpsSheet', 'ReadyModal', 'LearnSheet', 'WorkshopModal', 'WorkshopSheet']) {
     const m = appjs.match(new RegExp(`function ${c}\\([^)]*\\)\\{([\\s\\S]{0,400})`));
     assert.ok(m, `${c} not found`);
     assert.match(m[1], /useBackClose\(/, `${c} must call useBackClose, or back quits the app from inside it`);

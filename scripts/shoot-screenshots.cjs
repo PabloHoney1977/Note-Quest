@@ -7,7 +7,7 @@
  *
  * Output: C:/Users/<you>/Downloads/NoteGarden-AppStore-Screenshots/<device>/
  *     or  C:/Users/<you>/Downloads/NoteGarden-GooglePlay-Screenshots/<device>/
- * Overrides: OUT=<folder>, PW_MODULE=<path to playwright or playwright-core>,
+ * Overrides: OUT=<folder>, ONLY=<device name> (one device, e.g. iPad-13), PW_MODULE=<path to playwright or playwright-core>,
  *            PW_BROWSER=<browser executable> (defaults to the installed Edge on Windows).
  *
  * How it works: serve the repo over a real origin (so localStorage behaves), drive the installed
@@ -50,7 +50,7 @@ const PLAY_DEVICES = [
   // picture empty, so they are left out; add e.g. { name:'Tablet-10in', w:800, h:1280, dsf:2 } if
   // Play ever insists.
 ];
-const DEVICES = PLAY ? PLAY_DEVICES : APPLE_DEVICES;
+const DEVICES = (PLAY ? PLAY_DEVICES : APPLE_DEVICES).filter((d) => !process.env.ONLY || d.name === process.env.ONLY);
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json',
   '.png': 'image/png', '.svg': 'image/svg+xml', '.css': 'text/css' };
@@ -210,14 +210,15 @@ const SHOTS = {
 
 // Sample progress for the grown-ups page: most notes known, two still being practiced.
 const known = '1111111111', wobbly = '110101';
-const STATS = { seen: 214, right: 189, days: 12, last: '2027-01-01', notes: {
+const localDay = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+const STATS = { seen: 214, right: 189, days: 12, last: localDay(), run: 6, missed: '', notes: {
   ...Object.fromEntries([-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((s) => ['treble:' + s, s === 7 ? wobbly : known])),
   ...Object.fromEntries([0, 1, 2, 3, 4, 5, 10].map((s) => ['bass:' + s, s === 3 ? wobbly : known])) } };
 
 const STATE = {
   mistakes: { 'nq-pro': '1', 'nq-clef': 'treble', 'nq-mode': 'endless', 'nq-best': '24' },
   lesson: { 'nq-pro': '0', 'nq-best': '24' },
-  progress: { 'nq-pro': '1', 'nq-clef': 'treble', 'nq-mode': 'endless', 'nq-best': '24', 'nq-stats': JSON.stringify(STATS) },
+  progress: { 'nq-pro': '1', 'nq-clef': 'treble', 'nq-mode': 'endless', 'nq-best': '24' },
   gameplay: { 'nq-pro': '1', 'nq-clef': 'treble', 'nq-mode': 'endless', 'nq-best': '24' },
   streak: { 'nq-pro': '1', 'nq-clef': 'treble', 'nq-mode': 'endless', 'nq-best': '24' },
   workshop: { 'nq-pro': '1', 'nq-best': '24' },
@@ -247,6 +248,8 @@ const ORDER = ['gameplay', 'mistakes', 'lesson', 'progress', 'streak', 'workshop
       });
       const state = {
         ...STATE[shot],
+        'nq-stats': JSON.stringify(STATS),
+        'nq-ready': '1',                   // the one-time bass clef card has already been seen
         'nq-theme': 'light',               // the app opens light; the store page should match
         'nq-intro': '1',                   // skip the first-launch "Learn the notes" sheet (v1.0.2)
         'nq-stickers': JSON.stringify([5, 10, 15]),

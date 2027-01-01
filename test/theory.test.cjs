@@ -244,3 +244,78 @@ test('the free Timed round resets on the local calendar day', () => {
   assert.strictEqual(A.dayKey(new Date(2027, 0, 5, 23, 59)), '2027-01-05');
   assert.strictEqual(A.dayKey(new Date(2027, 0, 6, 0, 1)), '2027-01-06');
 });
+
+/* ── Days in a row ── */
+const playDays = (...days) => days.reduce((s, d) => A.addResult(s, 'treble', 0, true, true, d), A.freshStats());
+
+test('days in a row: counts once a day, and is still alive the day after', () => {
+  const s = playDays('2027-01-01', '2027-01-01', '2027-01-02', '2027-01-03');
+  assert.strictEqual(s.run, 3);
+  assert.strictEqual(A.dayRun(s, '2027-01-03'), 3);
+  assert.strictEqual(A.dayRun(s, '2027-01-04'), 3, 'not lost before the kid has had a chance to play');
+  assert.strictEqual(A.dayRun(A.freshStats(), '2027-01-04'), 0);
+});
+
+test('days in a row: one missed day a week is forgiven, a second one or two together are not', () => {
+  const s = playDays('2027-01-01', '2027-01-02', '2027-01-04');          // missed the 3rd
+  assert.strictEqual(s.run, 3);
+  assert.strictEqual(s.missed, '2027-01-03');
+  assert.strictEqual(A.dayRun(s, '2027-01-06'), 0, 'missing the 5th too is too soon');
+  assert.strictEqual(playDays('2027-01-01', '2027-01-02', '2027-01-04', '2027-01-06').run, 1);
+  assert.strictEqual(playDays('2027-01-01', '2027-01-02', '2027-01-05').run, 1, 'two days together');
+  const week = ['04', '05', '06', '07', '08', '09', '11'].map(d => '2027-01-' + d);   // misses the 10th, a week on
+  assert.strictEqual(playDays('2027-01-01', '2027-01-02', ...week).run, 9);
+});
+
+test('days in a row survive month and year ends and a clock that goes back', () => {
+  assert.strictEqual(playDays('2026-12-31', '2027-01-01').run, 2);
+  assert.strictEqual(playDays('2028-02-28', '2028-02-29', '2028-03-01').run, 3);
+  assert.strictEqual(playDays('2027-01-02', '2027-01-01').run, 1);
+});
+
+test('progress saved before days-in-a-row existed still loads', () => {
+  const old = A.readStats('{"seen":5,"right":4,"days":2,"last":"2027-01-01","notes":{"treble:0":"1"}}');
+  assert.strictEqual(A.dayRun(old, '2027-01-01'), 0);
+  assert.strictEqual(A.addResult(old, 'treble', 0, true, true, '2027-01-01').run, 1);
+});
+
+/* ── Daily reminder ── */
+test('reminders are off until turned on, and a damaged setting falls back to off', () => {
+  for (const raw of [null, '', '{}', '{"on":true}', '{"on":true,"time":"25:00"}']) {
+    assert.deepStrictEqual(A.readReminder(raw), { on: false, time: '17:00' }, String(raw));
+  }
+  assert.deepStrictEqual(A.readReminder('{"on":true,"time":"07:30"}'), { on: true, time: '07:30' });
+});
+
+test('reminder times: two weeks of them, skipping today once played or past', () => {
+  const at = (h) => new Date(2027, 0, 30, h, 0);
+  const first = (played, h) => A.dayKey(A.Reminder.times('17:00', played, at(h))[0]);
+  assert.strictEqual(first(false, 9), '2027-01-30');
+  assert.strictEqual(first(true, 9), '2027-01-31');
+  assert.strictEqual(first(false, 18), '2027-01-31');
+  const all = A.Reminder.times('17:00', true, at(9));
+  assert.strictEqual(all.length, 14);
+  assert.strictEqual(new Set(all.map(d => A.dayKey(d))).size, 14, 'never two on one day');
+  assert.ok(all.every(d => d.getHours() === 17 && d.getMinutes() === 0));
+});
+
+test('reminder booking: cancels first, asks for inexact alarms, and books nothing when off or not allowed', async () => {
+  const run = async (cfg, display) => {
+    const calls = [];
+    const LocalNotifications = { cancel: async () => calls.push('cancel'), checkPermissions: async () => ({ display }),
+      requestPermissions: async () => { calls.push('ASKED'); return { display }; },
+      schedule: async (o) => { calls.push('schedule'); calls.booked = o.notifications; } };
+    const B = load({ LocalNotifications });
+    await B.Reminder.sync(cfg, B.freshStats());
+    return calls;
+  };
+  assert.deepStrictEqual([...await run({ on: false, time: '17:00' }, 'granted')], ['cancel']);
+  assert.deepStrictEqual([...await run({ on: true, time: '17:00' }, 'denied')], ['cancel'], 'never asks by itself');
+  const ok = await run({ on: true, time: '17:00' }, 'granted');
+  assert.deepStrictEqual([...ok], ['cancel', 'schedule']);
+  assert.ok(ok.booked.every(n => n.isExactNotification === false),
+    'exact reminders would open an Android settings screen');
+  assert.strictEqual(new Set(ok.booked.map(n => n.id)).size, 14);
+  // These reach children: practice only, never a sales message.
+  for (const n of ok.booked) assert.doesNotMatch(n.title + n.body, /pro\b|unlock|buy|\$|clef/i);
+});

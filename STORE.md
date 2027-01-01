@@ -32,7 +32,8 @@ FREE
 • Endless mode with score, streak and best score
 • One Timed round every day
 • Sticker rewards and the Instrument Workshop
-• A grown-ups page with your child's progress
+• A daily streak, with one missed day a week forgiven
+• A grown-ups page with your child's progress and an optional daily reminder
 
 NOTE GARDEN PRO (one-time purchase — no subscription)
 • Bass clef, and treble + bass mixed
@@ -61,7 +62,8 @@ Verify against RevenueCat's current App Privacy guidance before submitting.
 ## App Review notes (paste into "Notes")
 > Kids-category app. Purchases, Restore, and the Privacy/Support links are behind a parental gate
 > (a spelled-out multiplication question typed on a keypad). The "For grown-ups" page (progress, what
-> Pro adds, rating link) opens only after the same question. Pro is a single non-consumable
+> Pro adds, rating link, daily reminder switch) opens only after the same question. The reminder is off by
+> default, is scheduled on the device (no push server) and only ever says it's time to practice. Pro is a single non-consumable
 > unlock ("note_quest_pro_unlock"). No login is required. The app makes no network requests except to
 > RevenueCat for the purchase.
 
@@ -222,17 +224,21 @@ Play Console by Feb 1, 2027** (see Archtone's notes).
 
 ## v1.1.0 — in-app sales changes (2027-01-01), built, not yet submitted
 In it: Middle C and D are free, a Middle C lesson page, one free Timed round a day, the "For
-grown-ups" page (progress + what Pro adds + rating link, behind the parental gate) and a clearer
-upgrade sheet. Progress is stored on the device only, so the App Privacy answers don't change.
+grown-ups" page (progress + what Pro adds + rating link, behind the parental gate), a clearer
+upgrade sheet, "Play Timed again" leading to Pro after the free round, a one-time "You know your treble
+notes!" card that points to the bass clef, days in a row, and a daily reminder a parent can switch on. Progress is stored on the device only, so the App Privacy answers don't change.
 
-1. ✅ *(done 2027-01-01)* **Codemagic**: iPhone build 11 is in TestFlight; Android build 2 (.aab) is in Codemagic's artifacts.
+1. ✅ *(done 2027-01-01)* **Codemagic**: iPhone build 11 and Android build 2 came first, **without** the
+   streak, reminder and bass clef card: don't submit those two. Use the later builds.
    Apple's "ITMS-90984 Apple Vision Pro" email is informational: Kids apps just don't run on Vision Pro.
 2. **Check on a phone**: a purchase from the upgrade sheet and from the grown-ups page, and that
-   "Rate or review Note Garden" opens the App Store.
+   "Rate or review Note Garden" opens the App Store. Turn the daily reminder on for a couple of
+   minutes ahead, close the app, and check that it arrives (on Android it can be several minutes late).
 3. **App Store Connect** → Note Garden → **+** → version **1.1.0**. Paste the **Promotional text**,
    **Description**, **Keywords** and **App Review notes** from the top of this file. What's New:
    > New for everyone: Middle C and D, a Middle C lesson, and one free Timed round every day.
-   > New for grown-ups: see which notes your child knows and which ones need practice.
+   > Build a daily streak, and don't worry: one missed day a week is forgiven.
+   > New for grown-ups: see which notes your child knows, and set a daily practice reminder.
 4. **Screenshots**: replace the old set with `app-store/` (8 per device, in number order). The old
    sixth one is the paywall, which shouldn't be on the store page.
 5. **In-app purchase description** (optional, reviewed by Apple): it says "middle C", which is now free

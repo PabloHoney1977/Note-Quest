@@ -13,6 +13,7 @@ const EXPORTS = [
   'LETTERS', 'ACCIDENTALS', 'accSym', 'noteName', 'canSharp', 'canFlat', 'PRICE', 'SITE',
   'IAP',   // identifiers only — the store calls are never exercised here
   'dayKey', 'freshStats', 'readStats', 'addResult', 'noteStatus', 'RATE_URL',
+  'dayRun', 'knownNotes', 'READY_AT', 'Reminder', 'readReminder',
   'IS_NATIVE', 'IS_ANDROID', 'backStack', 'onBackButton',
 ];
 

@@ -111,7 +111,24 @@ const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth()+1
  * Kept in 'nq-stats' on this device only; never sent anywhere. `notes` maps "clef:step" to the last
  * few first tries at that note, oldest first ("1101" = right, right, wrong, right). */
 const KEEP_TRIES = 10;
-const freshStats = () => ({ seen:0, right:0, days:0, last:'', notes:{} });
+const freshStats = () => ({ seen:0, right:0, days:0, last:'', run:0, missed:'', notes:{} });
+/* Days in a row (`run`; the 🔥 streak is right answers in a row). One missed day a week is forgiven, so a
+ * sick day doesn't wipe it out: `missed` is the last day that was. Days are 'YYYY-MM-DD' (see dayKey). */
+const dayNum = (k) => { const [y,m,d] = k.split('-').map(Number); return Math.round(Date.UTC(y, m-1, d) / 864e5); };
+const dayBefore = (k) => new Date((dayNum(k) - 1) * 864e5).toISOString().slice(0, 10);
+const canForgive = (s, today) => !s.missed || dayNum(dayBefore(today)) - dayNum(s.missed) >= 7;
+/* The run as it stands today: still alive if the kid played today or yesterday, or missed one forgivable day. */
+function dayRun(s, today){
+  if (!s.last || !s.run) return 0;
+  const gap = dayNum(today) - dayNum(s.last);
+  return gap <= 1 || (gap === 2 && canForgive(s, today)) ? s.run : 0;
+}
+/* First answer of the day: the next value of {run, missed}. */
+function nextRun(s, today){
+  if (s.last && dayNum(today) <= dayNum(s.last)) return { run: s.run || 1, missed: s.missed };   // same day, or the clock went back
+  const alive = dayRun(s, today);
+  return { run: alive + 1, missed: alive && dayNum(today) - dayNum(s.last) === 2 ? dayBefore(today) : s.missed };
+}
 function readStats(raw){
   try { const s = JSON.parse(raw); return s && s.notes && typeof s.notes === 'object' ? { ...freshStats(), ...s } : freshStats(); }
   catch(_) { return freshStats(); }
@@ -119,7 +136,7 @@ function readStats(raw){
 function addResult(s, clef, step, ok, letterOk, today){
   const key = clef + ':' + step;
   return { seen: s.seen + 1, right: s.right + (ok ? 1 : 0),
-    days: s.days + (s.last === today ? 0 : 1), last: today,
+    days: s.days + (s.last === today ? 0 : 1), last: today, ...nextRun(s, today),
     notes: { ...s.notes, [key]: ((s.notes[key] || '') + (letterOk ? '1' : '0')).slice(-KEEP_TRIES) } };
 }
 /* 'new' = not seen yet · 'known' = at least 4 tries with 80% of the recent ones right · else 'learning' */
@@ -127,6 +144,55 @@ function noteStatus(s, clef, step){
   const t = s.notes[clef + ':' + step] || '';
   if (!t) return 'new';
   return t.length >= 4 && t.split('1').length - 1 >= t.length * 0.8 ? 'known' : 'learning';
+}
+
+const knownNotes = (s, isPro, clef) => buildPool(isPro, clef).filter(q => noteStatus(s, clef, q.step) === 'known').length;
+const READY_AT = 8;   // knows this many of the 11 free treble notes = ready for the bass clef
+
+/* ── Daily practice reminder ──
+ * Off until a parent turns it on, on the grown-ups page (Apple wants permission requests behind the
+ * parental gate in Kids apps). The phone schedules it by itself: no push server, nothing leaves the device.
+ * It books single reminders for the next two weeks and rebooks after play, which is how a day that has
+ * already been played is skipped, and why it goes quiet by itself if the app is abandoned.
+ * ⛔ Practice reminders only: never use this to sell (guideline 4.5.4, and these reach children). */
+const Reminder = {
+  DAYS: 14, FIRST_ID: 7100,
+  get plugin(){ return window.LocalNotifications || null; },   // native app only (native/rc-bridge.mjs)
+  /* When to remind: each of the next DAYS days at hh:mm, leaving out today once it's played or past. */
+  times(time, playedToday, now){
+    const [h, m] = time.split(':').map(Number), out = [];
+    for (let i = 0; out.length < this.DAYS; i++){
+      const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, h, m);
+      if (at > now && !(i === 0 && playedToday)) out.push(at);
+    }
+    return out;
+  },
+  async allowed(ask){
+    try { const p = ask ? await this.plugin.requestPermissions() : await this.plugin.checkPermissions(); return p.display === 'granted'; }
+    catch(_) { return false; }
+  },
+  _queue: Promise.resolve(),
+  /* Cancel what's booked, then book again if it's on. Queued, so two quick changes can't interleave. */
+  sync(cfg, stats){
+    if (!this.plugin) return Promise.resolve();
+    return this._queue = this._queue.then(async () => {
+      const ids = Array.from({ length:this.DAYS }, (_, i) => ({ id:this.FIRST_ID + i }));
+      await this.plugin.cancel({ notifications: ids });
+      if (!cfg.on || !(await this.allowed(false))) return;
+      if (IS_ANDROID) await this.plugin.createChannel({ id:'practice', name:'Practice reminders', importance:3 });
+      const now = new Date(), today = dayKey(now), run = dayRun(stats, today);
+      await this.plugin.schedule({ notifications: this.times(cfg.time, stats.last === today, now).map((at, i) => ({
+        ...ids[i], title:'Note Garden 🎵', channelId:'practice',
+        // Only the next one can know the run; later ones are only reached if days were missed.
+        body: i === 0 && run > 1 ? 'Time for a few notes! You’re at ' + run + ' days in a row.' : 'Time to practice a few notes!',
+        // Not "exact": on Android that would send the parent off to a system settings screen.
+        isExactNotification:false, schedule:{ at, allowWhileIdle:true } })) });
+    }).catch(() => {});
+  },
+};
+function readReminder(raw){
+  try { const c = JSON.parse(raw); if (c && /^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)) return { on: !!c.on, time: c.time }; } catch(_) {}
+  return { on:false, time:'17:00' };
 }
 
 /* ── Sticker rewards ── earned at streak milestones, persisted, shown on the results shelf.
@@ -582,14 +648,37 @@ function spotName(clef, step){
 /* ── For grown-ups ──
  * Progress, what Pro adds, and the rating link. ⛔ Only ever opened from a ParentalGate's onPass (a
  * test checks it): it sells, and it links out of the app, which the Kids category allows only there. */
-function GrownUpsSheet({ stats, best, isPro, onClose }){
+/* Reminder switch + time, on the grown-ups page (so already past the parental gate). */
+function ReminderRow({ remind, setRemind }){
+  const [blocked, setBlocked] = React.useState(false);
+  // switched on earlier, but notifications have since been turned off in the phone's settings?
+  React.useEffect(() => { let here = true; if (remind.on) Reminder.allowed(false).then(ok => here && setBlocked(!ok)); return () => { here = false; }; }, []);
+  const toggle = async () => {
+    if (remind.on){ setBlocked(false); setRemind({ ...remind, on:false }); return; }
+    const ok = await Reminder.allowed(true);
+    setBlocked(!ok);
+    if (ok) setRemind({ ...remind, on:true });
+  };
+  return e('div',null,
+    e('div',{style:{display:'flex',alignItems:'center',gap:12}},
+      e('div',{style:{flex:1,fontSize:'.9rem',lineHeight:1.4}}, remind.on ? 'Remind us at' : 'Remind us to practice'),
+      remind.on ? e('input',{ type:'time', value:remind.time, 'aria-label':'Reminder time', onChange:ev => { if (ev.target.value) setRemind({ ...remind, time:ev.target.value.slice(0,5) }); },
+        style:{ padding:'7px 8px', borderRadius:10, border:'1px solid var(--border)', background:'var(--bg)', color:'var(--txt)', fontSize:'1rem', fontFamily:'inherit' } }) : null,
+      e('button',{ role:'switch', 'aria-checked':remind.on, 'aria-label':'Daily practice reminder', onClick:toggle,
+        style:{ width:50, height:30, flex:'none', borderRadius:15, border:'none', cursor:'pointer', padding:3, background: remind.on ? 'var(--good)' : 'var(--border)', transition:'background .15s' } },
+        e('span',{style:{ display:'block', width:24, height:24, borderRadius:12, background:'#fff', transform: remind.on ? 'translateX(20px)' : 'none', transition:'transform .15s' }}))),
+    e('div',{style:{fontSize:'.78rem',color:'var(--hint)',marginTop:6,lineHeight:1.45}}, 'One notification a day, skipped if they’ve already played.'),
+    blocked ? e('div',{style:{fontSize:'.82rem',color:'var(--bad)',fontWeight:600,marginTop:8,lineHeight:1.45}}, 'Notifications are off for Note Garden. Turn them on in this device’s Settings, then try again.') : null);
+}
+
+function GrownUpsSheet({ stats, isPro, remind, setRemind, onClose }){
   const store = useStore(() => {}), { busy } = store;   // stays open after buying: the page turns into Pro
   useBackClose(() => busy || onClose());
   const clefs = ['treble','bass'].filter(c => c === 'treble' || isPro);
   const steps = (c) => buildPool(isPro, c).map(q => q.step).sort((a,b) => a-b);
   const weak = clefs.flatMap(c => steps(c).filter(s => noteStatus(stats, c, s) === 'learning').map(s => spotName(c, s) + (isPro ? ', ' + c : '')));
-  const known = (c) => steps(c).filter(s => noteStatus(stats, c, s) === 'known').length;
-  const ready = !isPro && known('treble') >= 8;
+  const known = (c) => knownNotes(stats, isPro, c);
+  const ready = !isPro && known('treble') >= READY_AT;
   const head = (t) => e('div',{style:{fontSize:'.72rem',color:'var(--hint)',letterSpacing:'.06em',fontWeight:800,margin:'18px 0 8px'}}, t);
   const tile = (v,l) => e('div',{ key:l, style:{ flex:1, textAlign:'center' } },
     e('div',{style:{fontSize:'1.2rem',fontWeight:800}}, v), e('div',{style:{fontSize:'.68rem',color:'var(--hint)',marginTop:2}}, l));
@@ -605,7 +694,7 @@ function GrownUpsSheet({ stats, best, isPro, onClose }){
       stats.seen ? e(React.Fragment, null,
         e('div',{style:{display:'flex',marginBottom:4}},
           tile(stats.right, 'notes read'), tile(Math.round(stats.right/stats.seen*100)+'%', 'right first time'),
-          tile(stats.days, stats.days===1 ? 'day played' : 'days played'), tile(best, 'best streak')),
+          tile(stats.days, stats.days===1 ? 'day played' : 'days played'), tile(dayRun(stats, dayKey()), 'days in a row')),
         clefs.map(c => e('div',{ key:c, style:{ marginTop:14 } },
           e('div',{style:{fontSize:'.9rem',fontWeight:700,marginBottom:7}}, CLEFS[c].name + ' clef: knows ' + known(c) + ' of ' + steps(c).length + ' notes'),
           e('div',{style:{display:'flex',gap:4}}, steps(c).map(s => { const st = noteStatus(stats, c, s);
@@ -615,6 +704,7 @@ function GrownUpsSheet({ stats, best, isPro, onClose }){
         weak.length ? e('div',{style:{fontSize:'.88rem',marginTop:10,lineHeight:1.5}}, e('b',null,'Worth practicing: '), weak.slice(0,4).join('; ') + '.') : null
       ) : e('div',{style:{fontSize:'.9rem',color:'var(--hint)',lineHeight:1.5}}, 'Nothing yet. Progress shows up here once your child has played a few notes.'),
       e('div',{style:{fontSize:'.75rem',color:'var(--hint)',marginTop:10}}, 'Progress stays on this device.'),
+      Reminder.plugin ? e(React.Fragment, null, head('DAILY REMINDER'), e(ReminderRow,{ remind, setRemind })) : null,
       isPro ? e('div',{style:{marginTop:18,padding:'12px 14px',borderRadius:14,background:'var(--bg)',border:'1px solid var(--border)',fontSize:'.9rem',fontWeight:700}}, 'Pro is unlocked. Thank you! 🎉')
         : e(React.Fragment, null,
             head('WHAT PRO ADDS'),
@@ -625,6 +715,20 @@ function GrownUpsSheet({ stats, best, isPro, onClose }){
       RATE_URL ? e('button',{ onClick:()=>window.open(RATE_URL, '_blank'),
         style:{ width:'100%', padding:12, marginTop:10, borderRadius:12, cursor:'pointer', fontWeight:700, background:'transparent', border:'1px solid var(--border)', color:'var(--txt)' } }, 'Rate or review Note Garden') : null,
       e('button',{ onClick:()=> busy || onClose(), style:{ width:'100%', padding:12, marginTop:6, borderRadius:12, cursor:'pointer', fontWeight:700, background:'transparent', border:'none', color:'var(--hint)' } }, 'Close')
+    ));
+}
+
+/* ── "Ready for the bass clef" ── shown once, when a free player knows most of the free notes: the moment Pro
+ * is actually useful to them. Leads to the upgrade sheet, whose purchase is behind the parental gate. */
+function ReadyModal({ known, total, onMore, onClose }){
+  useBackClose(onClose);
+  return e('div',{ style:{ position:'fixed', inset:0, background:'rgba(20,10,40,.6)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:49, padding:20 } },
+    e('div',{ style:{ width:'100%', maxWidth:400, background:'var(--bg2)', borderRadius:20, padding:'24px 20px 16px', border:'1px solid var(--border)', textAlign:'center' } },
+      e('div',{style:{fontSize:'3rem',animation:'nq-badge .6s ease-out both'}}, '🌟'),
+      e('div',{style:{fontSize:'1.3rem',fontWeight:900,margin:'4px 0 6px'}}, 'You know your treble notes!'),
+      e('div',{style:{fontSize:'.95rem',color:'var(--hint)',lineHeight:1.5,marginBottom:16}}, 'You can read ' + known + ' of the ' + total + '. Next up is the bass clef, where the low notes live.'),
+      e('button',{ onClick:onMore, style:{ width:'100%', padding:15, borderRadius:14, cursor:'pointer', fontWeight:800, fontSize:'1.05rem', background:'var(--accent)', border:'none', color:'#fff' } }, 'See the bass clef 🔒'),
+      e('button',{ onClick:onClose, style:{ width:'100%', padding:12, marginTop:6, borderRadius:12, cursor:'pointer', fontWeight:700, background:'transparent', border:'none', color:'var(--hint)' } }, 'Keep playing')
     ));
 }
 
@@ -653,7 +757,7 @@ function Results({ card, reason, score, correct, answered, runBest, best, sticke
   return e('div',{ style:{...card, textAlign:'center'} },
     e('div',{style:{fontSize:'2.2rem'}}, '🎉'),
     e('div',{style:{fontSize:'1.3rem',fontWeight:900,margin:'2px 0 2px'}}, reason),
-    e('div',{style:{fontSize:'.85rem',color:'var(--hint)',marginBottom:14,lineHeight:1.5}}, freeRound ? 'Great practicing! That was today’s free Timed round. You get another one tomorrow.' : 'Great practicing!'),
+    e('div',{style:{fontSize:'.85rem',color:'var(--hint)',marginBottom:14,lineHeight:1.5}}, freeRound ? 'Great practicing! That was today’s free Timed round. You get another one tomorrow, or play any time with Pro.' : 'Great practicing!'),
     e('div',{style:{display:'flex',marginBottom:16}},
       tile('⭐ '+score,'SCORE'), tile(correct+'/'+answered,'CORRECT'),
       tile(acc+'%','ACCURACY'), tile('🔥 '+runBest,'BEST STREAK')),
@@ -666,10 +770,10 @@ function Results({ card, reason, score, correct, answered, runBest, best, sticke
           e('div',{style:{fontSize:'1.7rem'}}, got?s.emoji:'🔒'),
           e('div',{style:{fontSize:'.58rem',color:'var(--hint)',marginTop:2}}, s.at));
       })),
-    e('button',{ onClick:onAgain, style:{ width:'100%', padding:15, borderRadius:14, cursor:'pointer',
-      fontWeight:800, fontSize:'1.05rem', background:'var(--accent)', border:'none', color:'#fff' } }, freeRound ? 'Keep playing ▶' : 'Play again ▶'),
-    freeRound ? e('button',{ onClick:onUpgrade, style:{ width:'100%', padding:12, marginTop:10, borderRadius:12, cursor:'pointer',
-      fontWeight:700, background:'transparent', border:'1px dashed var(--accent)', color:'var(--accent)' } }, 'Play Timed any time 🔒') : null
+    e('button',{ onClick: freeRound ? onUpgrade : onAgain, style:{ width:'100%', padding:15, borderRadius:14, cursor:'pointer',
+      fontWeight:800, fontSize:'1.05rem', background:'var(--accent)', border:'none', color:'#fff' } }, freeRound ? 'Play Timed again 🔒' : 'Play again ▶'),
+    freeRound ? e('button',{ onClick:onAgain, style:{ width:'100%', padding:12, marginTop:6, borderRadius:12, cursor:'pointer',
+      fontWeight:700, background:'transparent', border:'none', color:'var(--hint)' } }, 'Back to Endless') : null
   );
 }
 
@@ -873,8 +977,11 @@ function App(){
   const [stats, setStats] = React.useState(() => readStats(localStorage.getItem('nq-stats')));
   const [trial, setTrial] = React.useState(false);   // playing today's free Timed round
   const [trialDay, setTrialDay] = React.useState(() => localStorage.getItem('nq-trial') || '');
+  const [remind, setRemind] = React.useState(() => readReminder(localStorage.getItem('nq-remind')));
+  const [ready, setReady] = React.useState(false);   // the "ready for the bass clef" card is up
+  const [today, setToday] = React.useState(dayKey);  // refreshed when the app comes back to the screen
   const isPro = pro;
-  const trialReady = !isPro && trialDay !== dayKey();
+  const trialReady = !isPro && trialDay !== today;
 
   // clef, non-endless modes & accidentals are Pro features; free users are pinned to treble/endless/naturals,
   // apart from one Timed round a day (`trial`)
@@ -904,6 +1011,12 @@ function App(){
   React.useEffect(()=>{ localStorage.setItem('nq-build', JSON.stringify(build)); },[build]);
   React.useEffect(()=>{ localStorage.setItem('nq-shelf', JSON.stringify(shelf)); },[shelf]);
   React.useEffect(()=>{ localStorage.setItem('nq-stats', JSON.stringify(stats)); },[stats]);
+  React.useEffect(()=>{ localStorage.setItem('nq-remind', JSON.stringify(remind)); },[remind]);
+  // rebook the reminders when the setting changes, the day's first note is read, or a new day starts
+  React.useEffect(()=>{ Reminder.sync(remind, stats); },[remind, stats.last, today]);
+  // phones keep apps open for days: notice a new day when the app is opened again
+  React.useEffect(()=>{ const f = () => { if (!document.hidden) setToday(dayKey()); };
+    document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); },[]);
   // bought Pro during the free round: carry on in Timed as a normal Pro mode
   React.useEffect(()=>{ if (isPro && trial){ setMode('timed'); setTrial(false); } },[isPro, trial]);
   React.useEffect(()=>{ track('app.loaded'); },[]);
@@ -937,7 +1050,7 @@ function App(){
 
   // countdown for timed mode (paused while a miss is being reviewed — learning shouldn't cost time —
   // and while anything covers the game)
-  const covered = !!(review || learn || upg || grown || workshop || wsOpen);
+  const covered = !!(review || learn || upg || grown || workshop || wsOpen || ready);
   React.useEffect(()=>{
     if (phase!=='play' || effMode!=='timed' || covered) return;
     if (timeLeft<=0){ spendTrial(); setPhase('results'); track('run.ended',{mode:'timed'}); return; }
@@ -946,6 +1059,17 @@ function App(){
   },[phase, effMode, timeLeft, covered]);
 
   const note = CLEFS[q.clef].steps[q.step];
+
+  // once, between two notes of Endless, when a free player gets to know most of the free notes
+  const readyDue = !isPro && answered > 0 && effMode==='endless' && !covered && !fb && !reward
+    && knownNotes(stats, false, 'treble') >= READY_AT && localStorage.getItem('nq-ready') !== '1';
+  React.useEffect(()=>{ if (readyDue){ localStorage.setItem('nq-ready','1'); setReady(true); } },[readyDue]);
+
+  // days in a row, always one line so nothing moves when the first note of the day is read
+  const run = dayRun(stats, today), played = stats.last === today;
+  const runLine = !run ? 'Read a note to start your daily streak'
+    : played ? (run === 1 ? 'Day 1 done! Come back tomorrow for day 2' : run + ' days in a row!')
+    : run + (run === 1 ? ' day' : ' days') + ' in a row. Read a note to make it ' + (run + 1) + '!';
 
   // milestone celebration + sticker unlock
   const celebrate = (ns) => {
@@ -997,7 +1121,7 @@ function App(){
     const ok = letter === note.l && selAcc === q.acc;   // letter and accidental must both match
     tone(midiOf(note) + q.acc);
     setAnswered(a => a+1);
-    spendTrial();
+    spendTrial(); setToday(dayKey());
     setStats(s => addResult(s, q.clef, q.step, ok, letter === note.l, dayKey()));
     if (ok){
       setFb({ ok, letter });
@@ -1065,6 +1189,8 @@ function App(){
     ),
 
     e('div',{style:{...card, display:'flex'}}, stat('⭐',score,'SCORE'), stat('🔥',streak,'STREAK'), thirdStat),
+
+    e('div',{style:{textAlign:'center',fontSize:'.78rem',fontWeight:700,color: played ? 'var(--accent)' : 'var(--hint)',margin:'-4px 0 10px'}}, '📅 ' + runLine),
 
     phase==='results'
       ? e(Results,{ card,
@@ -1141,7 +1267,8 @@ function App(){
     e(Footer,{ onGrownUps:()=>setGrown(true) }),
 
     upg ? e(UpgradeSheet,{ onClose:()=>setUpg(false), onGrownUps:()=>{ setUpg(false); setGrown(true); } }) : null,
-    grown ? e(GrownUpsSheet,{ stats, best, isPro, onClose:()=>setGrown(false) }) : null,
+    ready ? e(ReadyModal,{ known:knownNotes(stats, false, 'treble'), total:buildPool(false,'treble').length, onMore:()=>{ setReady(false); setUpg(true); }, onClose:()=>setReady(false) }) : null,
+    grown ? e(GrownUpsSheet,{ stats, isPro, remind, setRemind, onClose:()=>setGrown(false) }) : null,
     workshop ? e(WorkshopModal,{ ws:workshop, build, onChoose:chooseOption, onClose:()=>setWorkshop(null) }) : null,
     wsOpen ? e(WorkshopSheet,{ build, shelf, onClose:()=>setWsOpen(false) }) : null,
     learn ? e(LearnSheet,{ clefs: isPro ? ['treble','bass'] : ['treble'], startClef: effClef==='bass' ? 'bass' : 'treble', onClose:closeLearn }) : null

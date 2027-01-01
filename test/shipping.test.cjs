@@ -326,3 +326,15 @@ test('the Capacitor CLI is new enough to generate the scene-based iOS project', 
   assert.match(read('codemagic.yaml'), /UIApplicationSceneManifest/,
     'CI must refuse to build an iOS project without the scene lifecycle');
 });
+
+/* ── Daily reminder: only a parent may turn it on ── */
+test('notification permission is only ever asked for on the grown-ups page', () => {
+  // Apple: Kids apps need the parental gate before permission requests. GrownUpsSheet is behind it (above).
+  assert.strictEqual((appjs.match(/requestPermissions/g) || []).length, 1);
+  assert.strictEqual((appjs.match(/allowed\(true\)/g) || []).length, 1, 'one place may ask');
+  const row = appjs.slice(appjs.indexOf('function ReminderRow('), appjs.indexOf('function GrownUpsSheet('));
+  assert.match(row, /allowed\(true\)/, 'and it is the reminder switch');
+  assert.strictEqual((appjs.match(/e\(ReminderRow/g) || []).length, 1);
+  const page = appjs.slice(appjs.indexOf('function GrownUpsSheet('), appjs.indexOf('function ReadyModal('));
+  assert.match(page, /e\(ReminderRow/);
+});

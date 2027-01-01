@@ -69,7 +69,7 @@ quite: there was no Android project at all. Now on `dev`:
   RevenueCat Play app + `goog_` key, build, first upload, app-content forms, test, production).
 - Also changed for everyone: the header uses tighter gaps and never wraps "Note Garden" (it wrapped
   at 360px, the commonest Android width, and on a 375px iPhone SE); the web paywall says Pro is in
-  "the iPhone, iPad and Android app"; sw cache `nq-v11`.
+  "the iPhone, iPad and Android app"; sw cache `nq-v12`.
 
 ## v1.1.0 — in-app sales changes (2027-01-01)
 Why: 0 App Store ratings, free play lacked Middle C, and the only pitch was a feature list shown to a child.
@@ -82,6 +82,15 @@ Why: 0 App Store ratings, free play lacked Middle C, and the only pitch was a fe
 - **Progress** is `nq-stats` (last 10 tries per note), on the device only, never sent.
 - The Timed clock now pauses while anything covers the game (sheets, workshop).
 - `StoreButtons`/`useStore` are shared by both sheets. Store screenshots live in `app-store/`.
+- **After the free round** the big button is "Play Timed again 🔒" → `UpgradeSheet`. It doesn't pop up by itself
+  (Kids rule 1.3). **No daily cap on Endless** (decided 2027-01-01: no ratings yet, lots of free rivals).
+- **`ReadyModal`**: shown once (`nq-ready`) when a free player knows `READY_AT` (8) of the 11 free notes.
+- **Days in a row**: `run`/`missed` in `nq-stats`, `dayRun()`; one missed day a week is forgiven. 🔥 is still
+  right answers in a row.
+- **`Reminder`** (`@capacitor/local-notifications`, setting in `nq-remind`): off until a parent turns it on in
+  `GrownUpsSheet`, the only place that may ask for permission (tested). Books 14 single reminders and rebooks
+  after play. Keep `isExactNotification:false` (the default opens an Android settings screen) and the manifest's
+  removal of `SCHEDULE_EXACT_ALARM`. ⛔ Never use it to sell: it reaches children.
 - Next: STORE.md → "v1.1.0".
 
 ## What's Built (current `app.js`)
@@ -190,7 +199,7 @@ exploring *after* v1 ships, not a launch blocker.
      `error` or 5s) that offers Reload, and the `ReactDOM` mount is in try/catch. Guarded by a
      `__nqMounted` flag so a later error can't wipe a running app.
    - `test/shipping.test.cjs` guards both; **verified they actually fail when each bug is put back.**
-9. **Test suite: `npm test` → 75 tests** (`theory`, `shipping`, `android` in `test/`), wired
+9. **Test suite: `npm test` → 84 tests** (`theory`, `shipping`, `android` in `test/`), wired
    into `codemagic.yaml` before the build. The whole staff/pitch map is asserted on both clefs.
 10. ~~Teacher outreach kit~~ — dropped by Paul 2027-01-01.
 11. ✅ **Two launch decisions settled 2026-10-24 (user's call):**
