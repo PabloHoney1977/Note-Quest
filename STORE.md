@@ -229,7 +229,7 @@ upgrade sheet, "Play Timed again" leading to Pro after the free round, a one-tim
 notes!" card that points to the bass clef, days in a row, and a daily reminder a parent can switch on. Progress is stored on the device only, so the App Privacy answers don't change.
 
 1. ✅ *(done 2027-01-01)* **Codemagic**: iPhone build 11 and Android build 2 came first, **without** the
-   streak, reminder and bass clef card: don't submit those two. Use the later builds.
+   streak, reminder and bass clef card: don't submit those two. **Use iPhone build 12 and Android build 3.**
    Apple's "ITMS-90984 Apple Vision Pro" email is informational: Kids apps just don't run on Vision Pro.
 2. **Check on a phone**: a purchase from the upgrade sheet and from the grown-ups page, and that
    "Rate or review Note Garden" opens the App Store. Turn the daily reminder on for a couple of
