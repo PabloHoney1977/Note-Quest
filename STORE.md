@@ -220,12 +220,13 @@ grown-ups question. Pro is **$4.99**, same product id `note_quest_pro_unlock`.
 Account-wide deadline, unrelated to this app but blocking all of them: **declare trader status in
 Play Console by Feb 1, 2027** (see Archtone's notes).
 
-## v1.1.0 — in-app sales changes (2027-01-01), not yet built or submitted
+## v1.1.0 — in-app sales changes (2027-01-01), built, not yet submitted
 In it: Middle C and D are free, a Middle C lesson page, one free Timed round a day, the "For
 grown-ups" page (progress + what Pro adds + rating link, behind the parental gate) and a clearer
 upgrade sheet. Progress is stored on the device only, so the App Privacy answers don't change.
 
-1. **Codemagic**: build `ios-release` (TestFlight) and `android-release` (.aab) from the same commit.
+1. ✅ *(done 2027-01-01)* **Codemagic**: iPhone build 11 is in TestFlight; Android build 2 (.aab) is in Codemagic's artifacts.
+   Apple's "ITMS-90984 Apple Vision Pro" email is informational: Kids apps just don't run on Vision Pro.
 2. **Check on a phone**: a purchase from the upgrade sheet and from the grown-ups page, and that
    "Rate or review Note Garden" opens the App Store.
 3. **App Store Connect** → Note Garden → **+** → version **1.1.0**. Paste the **Promotional text**,
